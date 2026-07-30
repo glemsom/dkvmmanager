@@ -236,6 +236,7 @@ func (m *CPUOptionsFormModel) fieldLabel(name string) string {
 		"ForceCPUID0x80000026":   "Force AMD CPUID",
 		"RTCUTC":                 "Use UTC time for RTC",
 		"CPUPM":                  "Allow guest C/P-state control",
+		"UseHostDMI":             "Use host DMI info (SMBIOS + disk model)",
 	}
 	if lbl, ok := labels[name]; ok {
 		return lbl

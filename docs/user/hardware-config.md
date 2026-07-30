@@ -180,7 +180,7 @@ Configuration tab → **Edit CPU Options** (index 8).
 
 ### Form layout
 
-The form has three sections plus per-die L3 cache overrides (shown when host topology is available):
+The form has four sections plus per-die L3 cache overrides (shown when host topology is available):
 
 ```
 CPU Options
@@ -215,6 +215,9 @@ CPU Options
   [OFF] Force AMD CPUID
   [OFF] Use UTC time for RTC
   [OFF] Allow guest C/P-state control
+
+== Hardware Identity ==
+  [OFF] Use host DMI info (SMBIOS + disk model)
 
 [Space/Enter] Save    [ESC] Cancel
 ```
@@ -260,6 +263,18 @@ Toggle-based features for Windows guests:
 | Force AMD CPUID | `ForceCPUID0x80000026` | Forces AMD CPUID leaf |
 | Use UTC time for RTC | `RTCUTC` | `rtc base=utc` |
 | Allow guest C/P-state control | `CPUPM` | `guest-cpupm=on` |
+
+### Hardware Identity section
+
+Controls host hardware identity injection into the guest.
+
+| Field | Key | Description |
+|-------|-----|-------------|
+| **Use host DMI info** (`UseHostDMI`) | Toggle | Injects host SMBIOS data (BIOS, system, board, chassis info) into the guest and sets disk vendor/product models on scsi-hd devices. Reads `/sys/class/dmi/id/` on the host. |
+
+When enabled, QEMU receives four `-smbios type=0/1/2/3` flags populated from the real host DMI data (bios_vendor, bios_version, bios_date, product_name, product_serial, product_uuid, board_vendor, board_name, chassis_serial, etc.) and each `scsi-hd` device gets `vendor=` and `product=` strings derived from the host board vendor and a default model name.
+
+SMBIOS injection replaces the default "QEMU" / "Standard PC" identifiers that would otherwise appear in the guest, making the guest hardware identity match the real host.
 
 ### Per-Die L3 Cache Override
 

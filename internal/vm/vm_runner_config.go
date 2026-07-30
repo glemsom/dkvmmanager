@@ -192,16 +192,109 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		"-drive", fmt.Sprintf("if=pflash,format=raw,file=%s", varsPath),
 	)
 
+	// SMBIOS overrides (host DMI injection)
+	if r.runCfg.CPUOptions.UseHostDMI && !r.runCfg.HostDMI.IsEmpty() {
+		dmi := r.runCfg.HostDMI
+		// Type 0 — BIOS Information
+		type0 := fmt.Sprintf("type=0")
+		if dmi.BiosVendor != "" {
+			type0 += fmt.Sprintf(",vendor=%s", dmi.BiosVendor)
+		}
+		if dmi.BiosVersion != "" {
+			type0 += fmt.Sprintf(",version=%s", dmi.BiosVersion)
+		}
+		if dmi.BiosDate != "" {
+			type0 += fmt.Sprintf(",date=%s", dmi.BiosDate)
+		}
+		args = append(args, "-smbios", type0)
+
+		// Type 1 — System Information
+		type1 := fmt.Sprintf("type=1")
+		if dmi.BoardVendor != "" {
+			// Use board vendor for SMBIOS type 1 manufacturer (maps to sys_vendor)
+			type1 += fmt.Sprintf(",manufacturer=%s", dmi.BoardVendor)
+		}
+		if dmi.ProductName != "" {
+			type1 += fmt.Sprintf(",product=%s", dmi.ProductName)
+		}
+		if dmi.ProductVersion != "" {
+			type1 += fmt.Sprintf(",version=%s", dmi.ProductVersion)
+		}
+		if dmi.ProductSerial != "" {
+			type1 += fmt.Sprintf(",serial=%s", dmi.ProductSerial)
+		}
+		if dmi.ProductUUID != "" {
+			type1 += fmt.Sprintf(",uuid=%s", dmi.ProductUUID)
+		}
+		args = append(args, "-smbios", type1)
+
+		// Type 2 — Board Information
+		type2 := fmt.Sprintf("type=2")
+		if dmi.BoardVendor != "" {
+			type2 += fmt.Sprintf(",manufacturer=%s", dmi.BoardVendor)
+		}
+		if dmi.BoardName != "" {
+			type2 += fmt.Sprintf(",product=%s", dmi.BoardName)
+		}
+		if dmi.BoardVersion != "" {
+			type2 += fmt.Sprintf(",version=%s", dmi.BoardVersion)
+		}
+		if dmi.BoardSerial != "" {
+			type2 += fmt.Sprintf(",serial=%s", dmi.BoardSerial)
+		}
+		args = append(args, "-smbios", type2)
+
+		// Type 3 — Chassis Information
+		type3 := fmt.Sprintf("type=3")
+		if dmi.ChassisVendor != "" {
+			type3 += fmt.Sprintf(",manufacturer=%s", dmi.ChassisVendor)
+		}
+		if dmi.ChassisVendor != "" {
+			// Reuse chassis_vendor as version if chassis_version is not available
+			type3 += fmt.Sprintf(",version=%s", dmi.ChassisVendor)
+		}
+		if dmi.ChassisSerial != "" {
+			type3 += fmt.Sprintf(",serial=%s", dmi.ChassisSerial)
+		}
+		if dmi.ChassisAssetTag != "" {
+			type3 += fmt.Sprintf(",asset=%s", dmi.ChassisAssetTag)
+		}
+		args = append(args, "-smbios", type3)
+	}
+
 	// Hard disks
 	if len(r.vm.HardDisks) > 0 {
 		args = append(args, "-device", "virtio-scsi-pci,id=scsi")
+
+		// Determine disk vendor/product strings when host DMI is used
+		diskVendor := ""
+		diskProduct := ""
+		if r.runCfg.CPUOptions.UseHostDMI && !r.runCfg.HostDMI.IsEmpty() {
+			// Use plausible defaults based on host DMI vendor info
+			diskVendor = r.runCfg.HostDMI.BoardVendor
+			if diskVendor == "" {
+				diskVendor = r.runCfg.HostDMI.ProductName
+			}
+			if diskVendor == "" {
+				diskVendor = "Samsung"
+			}
+			diskProduct = "SSD 970 EVO Plus"
+		}
+
 		for i, disk := range r.vm.HardDisks {
 			if disk == "" {
 				continue
 			}
+			devArg := fmt.Sprintf("scsi-hd,drive=drive%d", i)
+			if diskVendor != "" {
+				devArg += fmt.Sprintf(",vendor=%s", diskVendor)
+			}
+			if diskProduct != "" {
+				devArg += fmt.Sprintf(",product=%s", diskProduct)
+			}
 			args = append(args,
 				"-drive", fmt.Sprintf("if=none,cache=none,aio=native,discard=unmap,detect-zeroes=unmap,format=raw,file=%s,id=drive%d", disk, i),
-				"-device", fmt.Sprintf("scsi-hd,drive=drive%d", i),
+				"-device", devArg,
 			)
 		}
 	}

@@ -46,6 +46,7 @@ func TestCPUOptionsFieldRegistry(t *testing.T) {
 		{"ForceCPUID0x80000026", fields.FieldToggle},
 		{"RTCUTC", fields.FieldToggle},
 		{"CPUPM", fields.FieldToggle},
+		{"UseHostDMI", fields.FieldToggle},
 	}
 
 	for _, exp := range expectedFields {
@@ -306,8 +307,8 @@ func TestCPUOptionsPositionsCount(t *testing.T) {
 	}
 	form.positions = form.BuildPositions()
 
-	// 23 toggles + 2 text fields + 1 save button + 3 section headers = 29
-	expectedCount := 29
+	// 23 toggles + 2 text fields + 1 save button + 4 section headers + 1 toggle for UseHostDMI = 31
+	expectedCount := 31
 	if len(form.positions) != expectedCount {
 		t.Errorf("Expected %d positions, got %d", expectedCount, len(form.positions))
 	}
@@ -574,6 +575,89 @@ func TestCPUOptionsFormL3CachePersistence(t *testing.T) {
 	}
 	if f2.getTextValue("L3CacheAssocDie0") != "16" {
 		t.Errorf("After re-open: L3CacheAssocDie0 = %q, want 16", f2.getTextValue("L3CacheAssocDie0"))
+	}
+}
+
+// TestCPUOptionsUseHostDMIToggle tests the UseHostDMI toggle in the form
+func TestCPUOptionsUseHostDMIToggle(t *testing.T) {
+	vmManager := createTestVMManager(t)
+	form := NewCPUOptionsFormModel(vmManager.Repository())
+
+	// Navigate to the "Use host DMI" toggle.
+	// It appears after CPUPM (toggle field) and the "Hardware Identity" section header.
+	useHostDMIFound := false
+	for i, pos := range form.positions {
+		if pos.Key == "UseHostDMI" {
+			form.focusIndex = i
+			useHostDMIFound = true
+			break
+		}
+	}
+	if !useHostDMIFound {
+		t.Fatal("UseHostDMI field not found in form positions")
+	}
+
+	// Default should be false
+	if form.getToggleValue("UseHostDMI") {
+		t.Error("Default UseHostDMI should be false")
+	}
+
+	// Toggle it on
+	model, _ := form.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	form = model.(*CPUOptionsFormModel)
+
+	if !form.getToggleValue("UseHostDMI") {
+		t.Error("UseHostDMI should be true after toggle")
+	}
+
+	// Toggle it off
+	model, _ = form.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	form = model.(*CPUOptionsFormModel)
+
+	if form.getToggleValue("UseHostDMI") {
+		t.Error("UseHostDMI should be false after second toggle")
+	}
+}
+
+// TestCPUOptionsUseHostDMISave tests that UseHostDMI is persisted correctly
+func TestCPUOptionsUseHostDMISave(t *testing.T) {
+	vmManager := createTestVMManager(t)
+	repo := vmManager.Repository()
+	form := NewCPUOptionsFormModel(repo)
+
+	// Enable UseHostDMI
+	form.setBoolField("UseHostDMI", true)
+
+	// Navigate to save button (last position)
+	form.focusIndex = len(form.positions) - 1
+
+	// Press Enter to save
+	model, cmd := form.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	form = model.(*CPUOptionsFormModel)
+
+	if cmd == nil {
+		t.Fatal("Expected command after save, got nil")
+	}
+
+	msg := cmd()
+	if _, ok := msg.(CPUOptionsUpdatedMsg); !ok {
+		t.Errorf("Expected CPUOptionsUpdatedMsg, got %T", msg)
+	}
+
+	// Verify saved options
+	var saved domain.CPUOptions
+	if err := repo.GetConfig("cpu_options", &saved); err != nil {
+		t.Fatalf("Failed to load config: %v", err)
+	}
+
+	if !saved.UseHostDMI {
+		t.Error("UseHostDMI should be true after save")
+	}
+
+	// Simulate re-entering form
+	f2 := NewCPUOptionsFormModel(repo)
+	if !f2.getToggleValue("UseHostDMI") {
+		t.Error("UseHostDMI should be true when re-opening form after save")
 	}
 }
 

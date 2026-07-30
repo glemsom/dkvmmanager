@@ -150,6 +150,7 @@ type CPUOptions struct {
 	ForceCPUID0x80000026   bool   `json:"force_cpuid_0x80000026" yaml:"force_cpuid_0x80000026"`
 	RTCUTC                 bool   `json:"rtc_utc" yaml:"rtc_utc"`
 	CPUPM                  bool   `json:"cpu_pm" yaml:"cpu_pm"`
+	UseHostDMI             bool   `json:"use_host_dmi" yaml:"use_host_dmi"`
 }
 
 // VMStatus represents the current status of a running VM

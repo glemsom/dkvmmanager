@@ -42,4 +42,5 @@ var CPUOptionsFields = []FieldMeta{
 	{Name: "ForceCPUID0x80000026", Kind: FieldToggle},
 	{Name: "RTCUTC", Kind: FieldToggle},
 	{Name: "CPUPM", Kind: FieldToggle},
+	{Name: "UseHostDMI", Kind: FieldToggle},
 }

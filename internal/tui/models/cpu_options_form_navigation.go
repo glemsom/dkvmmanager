@@ -165,6 +165,17 @@ func (m *CPUOptionsFormModel) BuildPositions() []form.FocusPos {
 		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "CPUPM"},
 	})
 
+	// Hardware Identity section header
+	positions = append(positions, form.FocusPos{
+		Kind: form.FocusHeader, Label: "== Hardware Identity ==", Key: "header_identity",
+	})
+
+	// Hardware Identity section
+	positions = append(positions, form.FocusPos{
+		Kind: form.FocusToggle, Label: "Use host DMI info (SMBIOS + disk model)", Key: "UseHostDMI",
+		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "UseHostDMI"},
+	})
+
 	// Save button
 	positions = append(positions, form.FocusPos{
 		Kind: form.FocusButton, Label: "Save", Key: "save",
