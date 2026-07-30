@@ -4,6 +4,7 @@ package vm
 import (
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -260,6 +261,39 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 			type3 += fmt.Sprintf(",asset=%s", dmi.ChassisAssetTag)
 		}
 		args = append(args, "-smbios", type3)
+	}
+
+	// ACPI SLIC table override — replaces BOCHS/BXPC identifiers in
+	// RSDT and FADT by injecting a minimal SLIC table with plausible
+	// real-hardware OEM fields. Gated by UseHostDMI so it's paired with
+	// the SMBIOS injection above.
+	if r.runCfg.CPUOptions.UseHostDMI && !r.runCfg.HostDMI.IsEmpty() {
+		// Derive plausible OEM IDs from host DMI data
+		oemID := r.runCfg.HostDMI.BoardVendor
+		if oemID == "" {
+			oemID = r.runCfg.HostDMI.ProductName
+		}
+		if oemID == "" {
+			oemID = "ALASKA" // Fallback — "AMI" or "ALASKA" for common UEFI vendors
+		}
+
+		oemTableID := r.runCfg.HostDMI.ProductName
+		if oemTableID == "" {
+			oemTableID = r.runCfg.HostDMI.BoardName
+		}
+		if oemTableID == "" {
+			oemTableID = "A M I "
+		}
+
+		slicData := BuildSLICTable(oemID, oemTableID)
+		slicPath := filepath.Join(vmDataDir, SLICTempFileName)
+		if err := os.WriteFile(slicPath, slicData, 0644); err != nil {
+			// Runtime resilience: log warning and continue without SLIC
+			log.Printf("[WARNING] VM %s: failed to write SLIC table: %v; skipping ACPI override",
+				r.vm.Name, err)
+		} else {
+			args = append(args, "-acpitable", fmt.Sprintf("file=%s", slicPath))
+		}
 	}
 
 	// Hard disks
