@@ -2093,7 +2093,7 @@ func TestBuildQEMUArgsWithHostDMI(t *testing.T) {
 	}
 
 	hostDMI := HostDMI{
-		BiosVendor:  "American Megatrends Inc.",
+		BiosVendor:  "American Megatrends International, LLC.",
 		BiosVersion: "1.2.3",
 		BiosDate:    "01/01/2023",
 		ProductName: "ROG Zephyrus G14",
@@ -2124,7 +2124,7 @@ func TestBuildQEMUArgsWithHostDMI(t *testing.T) {
 		name  string
 		value string
 	}{
-		{"SMBIOS type=0 vendor", "type=0,vendor=American Megatrends Inc."},
+		{"SMBIOS type=0 vendor", "type=0,vendor=American Megatrends International,, LLC."},
 		{"SMBIOS type=0 version", "version=1.2.3"},
 		{"SMBIOS type=0 date", "date=01/01/2023"},
 		{"SMBIOS type=1 manufacturer", "type=1,manufacturer=ASUSTeK COMPUTER INC."},

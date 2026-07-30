@@ -199,13 +199,13 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		// Type 0 — BIOS Information
 		type0 := fmt.Sprintf("type=0")
 		if dmi.BiosVendor != "" {
-			type0 += fmt.Sprintf(",vendor=%s", dmi.BiosVendor)
+			type0 += fmt.Sprintf(",vendor=%s", escapeQEMUValue(dmi.BiosVendor))
 		}
 		if dmi.BiosVersion != "" {
-			type0 += fmt.Sprintf(",version=%s", dmi.BiosVersion)
+			type0 += fmt.Sprintf(",version=%s", escapeQEMUValue(dmi.BiosVersion))
 		}
 		if dmi.BiosDate != "" {
-			type0 += fmt.Sprintf(",date=%s", dmi.BiosDate)
+			type0 += fmt.Sprintf(",date=%s", escapeQEMUValue(dmi.BiosDate))
 		}
 		args = append(args, "-smbios", type0)
 
@@ -213,52 +213,52 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		type1 := fmt.Sprintf("type=1")
 		if dmi.BoardVendor != "" {
 			// Use board vendor for SMBIOS type 1 manufacturer (maps to sys_vendor)
-			type1 += fmt.Sprintf(",manufacturer=%s", dmi.BoardVendor)
+			type1 += fmt.Sprintf(",manufacturer=%s", escapeQEMUValue(dmi.BoardVendor))
 		}
 		if dmi.ProductName != "" {
-			type1 += fmt.Sprintf(",product=%s", dmi.ProductName)
+			type1 += fmt.Sprintf(",product=%s", escapeQEMUValue(dmi.ProductName))
 		}
 		if dmi.ProductVersion != "" {
-			type1 += fmt.Sprintf(",version=%s", dmi.ProductVersion)
+			type1 += fmt.Sprintf(",version=%s", escapeQEMUValue(dmi.ProductVersion))
 		}
 		if dmi.ProductSerial != "" {
-			type1 += fmt.Sprintf(",serial=%s", dmi.ProductSerial)
+			type1 += fmt.Sprintf(",serial=%s", escapeQEMUValue(dmi.ProductSerial))
 		}
 		if dmi.ProductUUID != "" {
-			type1 += fmt.Sprintf(",uuid=%s", dmi.ProductUUID)
+			type1 += fmt.Sprintf(",uuid=%s", escapeQEMUValue(dmi.ProductUUID))
 		}
 		args = append(args, "-smbios", type1)
 
 		// Type 2 — Board Information
 		type2 := fmt.Sprintf("type=2")
 		if dmi.BoardVendor != "" {
-			type2 += fmt.Sprintf(",manufacturer=%s", dmi.BoardVendor)
+			type2 += fmt.Sprintf(",manufacturer=%s", escapeQEMUValue(dmi.BoardVendor))
 		}
 		if dmi.BoardName != "" {
-			type2 += fmt.Sprintf(",product=%s", dmi.BoardName)
+			type2 += fmt.Sprintf(",product=%s", escapeQEMUValue(dmi.BoardName))
 		}
 		if dmi.BoardVersion != "" {
-			type2 += fmt.Sprintf(",version=%s", dmi.BoardVersion)
+			type2 += fmt.Sprintf(",version=%s", escapeQEMUValue(dmi.BoardVersion))
 		}
 		if dmi.BoardSerial != "" {
-			type2 += fmt.Sprintf(",serial=%s", dmi.BoardSerial)
+			type2 += fmt.Sprintf(",serial=%s", escapeQEMUValue(dmi.BoardSerial))
 		}
 		args = append(args, "-smbios", type2)
 
 		// Type 3 — Chassis Information
 		type3 := fmt.Sprintf("type=3")
 		if dmi.ChassisVendor != "" {
-			type3 += fmt.Sprintf(",manufacturer=%s", dmi.ChassisVendor)
+			type3 += fmt.Sprintf(",manufacturer=%s", escapeQEMUValue(dmi.ChassisVendor))
 		}
 		if dmi.ChassisVendor != "" {
 			// Reuse chassis_vendor as version if chassis_version is not available
-			type3 += fmt.Sprintf(",version=%s", dmi.ChassisVendor)
+			type3 += fmt.Sprintf(",version=%s", escapeQEMUValue(dmi.ChassisVendor))
 		}
 		if dmi.ChassisSerial != "" {
-			type3 += fmt.Sprintf(",serial=%s", dmi.ChassisSerial)
+			type3 += fmt.Sprintf(",serial=%s", escapeQEMUValue(dmi.ChassisSerial))
 		}
 		if dmi.ChassisAssetTag != "" {
-			type3 += fmt.Sprintf(",asset=%s", dmi.ChassisAssetTag)
+			type3 += fmt.Sprintf(",asset=%s", escapeQEMUValue(dmi.ChassisAssetTag))
 		}
 		args = append(args, "-smbios", type3)
 	}
@@ -321,10 +321,10 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 			}
 			devArg := fmt.Sprintf("scsi-hd,drive=drive%d", i)
 			if diskVendor != "" {
-				devArg += fmt.Sprintf(",vendor=%s", diskVendor)
+				devArg += fmt.Sprintf(",vendor=%s", escapeQEMUValue(diskVendor))
 			}
 			if diskProduct != "" {
-				devArg += fmt.Sprintf(",product=%s", diskProduct)
+				devArg += fmt.Sprintf(",product=%s", escapeQEMUValue(diskProduct))
 			}
 			args = append(args,
 				"-drive", fmt.Sprintf("if=none,cache=none,aio=native,discard=unmap,detect-zeroes=unmap,format=raw,file=%s,id=drive%d", disk, i),
@@ -609,4 +609,12 @@ func parseSizeToBytes(s string) (uint32, error) {
 	}
 
 	return uint32(total), nil
+}
+
+// escapeQEMUValue escapes special characters in a value string for use in
+// QEMU's key=value option syntax (e.g., -smbios, -device). Commas are
+// escaped by doubling (,,) to prevent them from being interpreted as
+// key=value pair separators.
+func escapeQEMUValue(s string) string {
+	return strings.ReplaceAll(s, ",", ",,")
 }
