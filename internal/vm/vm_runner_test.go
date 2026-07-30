@@ -1081,6 +1081,9 @@ func TestBuildCPUOptsString(t *testing.T) {
 	if !containsString(result, "kvm=off") {
 		t.Error("Expected kvm=off flag")
 	}
+	if !containsString(result, "-hypervisor") {
+		t.Error("Expected -hypervisor flag")
+	}
 	if !containsString(result, "+hv-relaxed") {
 		t.Error("Expected +hv-relaxed flag")
 	}
@@ -1103,6 +1106,9 @@ func TestBuildCPUOptsStringWithHVVendorID(t *testing.T) {
 	if !containsString(result, "kvm=off") {
 		t.Error("Expected kvm=off flag")
 	}
+	if !containsString(result, "-hypervisor") {
+		t.Error("Expected -hypervisor flag")
+	}
 	if !containsString(result, "hv-vendor-id=AuthenticAMD") {
 		t.Errorf("Expected hv-vendor-id=AuthenticAMD flag, got: %s", result)
 	}
@@ -1121,6 +1127,24 @@ func TestBuildCPUOptsStringEmpty(t *testing.T) {
 	result := runner.buildCPUOptsString()
 	if result != "" {
 		t.Errorf("Expected empty string for default CPU options, got %q", result)
+	}
+}
+
+func TestBuildCPUOptsStringHideKVMFalse(t *testing.T) {
+	runner := &VMRunner{
+		vm:     &domain.VM{Name: "test"},
+		runCfg: RunConfig{CPUOptions: domain.CPUOptions{
+			HideKVM: false,
+		}},
+	}
+
+	result := runner.buildCPUOptsString()
+
+	if containsString(result, "kvm=off") {
+		t.Error("Did not expect kvm=off flag when HideKVM is false")
+	}
+	if containsString(result, "-hypervisor") {
+		t.Error("Did not expect -hypervisor flag when HideKVM is false")
 	}
 }
 

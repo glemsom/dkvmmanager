@@ -223,7 +223,7 @@ CPU Options
 
 | Field | Type | Description |
 |-------|------|-------------|
-| **Hides VM from guest** (`HideKVM`) | Toggle | Hides KVM signature from guest (`kvm=off`) |
+| **Hide hypervisor presence** (`HideKVM`) | Toggle | Hides hypervisor presence from guest (`kvm=off`, `-hypervisor`) |
 | **Custom hypervisor vendor ID** (`VendorID`) | Text | 12-character vendor ID string (e.g., `GenuineIntel`) |
 
 ### Hyper-V Enlightenments section

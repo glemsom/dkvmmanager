@@ -313,6 +313,7 @@ func (r *VMRunner) buildCPUOptsString() string {
 	opts := r.runCfg.CPUOptions
 	if opts.HideKVM {
 		flags = append(flags, "kvm=off")
+		flags = append(flags, "-hypervisor")
 	}
 	if opts.VendorID != "" {
 		flags = append(flags, fmt.Sprintf("hv-vendor-id=%s", opts.VendorID))

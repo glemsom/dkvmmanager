@@ -211,7 +211,7 @@ func (m *CPUOptionsFormModel) renderTextInput(desc, value string, cursor int, fo
 // fieldLabel returns the user-friendly description for a field name
 func (m *CPUOptionsFormModel) fieldLabel(name string) string {
 	labels := map[string]string{
-		"HideKVM":                "Hides VM from guest",
+		"HideKVM":                "Hide hypervisor presence",
 		"VendorID":               "Custom hypervisor vendor ID",
 		"HVFrequency":            "Expose TSC/APIC frequencies",
 		"HVRelaxed":              "Relaxed timing checks",
