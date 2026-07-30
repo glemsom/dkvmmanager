@@ -14,6 +14,7 @@ type RunConfig struct {
 	HostCPUTopology      domain.HostCPUTopology
 	VCPUPinning          domain.VCPUPinningGlobal
 	StartStopScript      domain.StartStopScript
+	HostDMI              HostDMI
 	DryRun               bool
 }
 
@@ -45,6 +46,9 @@ func LoadRunConfigFromRepo(repo *Repository) RunConfig {
 	if err == nil {
 		rc.HostCPUTopology = topo
 	}
+
+	// HostDMI is not persisted; it is always discovered from the host.
+	rc.HostDMI = NewDMIScanner().ScanDMI()
 
 	// DryRun defaults to false and is not loaded from config.
 	return rc

@@ -2066,3 +2066,190 @@ func TestConnectQMPWritesDroppedGracefully(t *testing.T) {
 		t.Fatal("connectQMP-style writes blocked on full logChan with no reader")
 	}
 }
+
+func TestBuildQEMUArgsWithHostDMI(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	hostDMI := HostDMI{
+		BiosVendor:  "American Megatrends Inc.",
+		BiosVersion: "1.2.3",
+		BiosDate:    "01/01/2023",
+		ProductName: "ROG Zephyrus G14",
+		ProductSerial: "ABC123456",
+		ProductUUID:   "12345678-1234-1234-1234-123456789abc",
+		ProductVersion: "1.0",
+		BoardVendor:   "ASUSTeK COMPUTER INC.",
+		BoardName:     "GA401QM",
+		BoardSerial:   "B0ARD123",
+		BoardVersion:  "Rev 1.0",
+		ChassisVendor:   "ASUSTeK COMPUTER INC.",
+		ChassisSerial:   "CHASSIS123",
+		ChassisAssetTag: "No Asset Tag",
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: true,
+		},
+		HostDMI: hostDMI,
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	// Verify SMBIOS overrides
+	smbiosChecks := []struct {
+		name  string
+		value string
+	}{
+		{"SMBIOS type=0 vendor", "type=0,vendor=American Megatrends Inc."},
+		{"SMBIOS type=0 version", "version=1.2.3"},
+		{"SMBIOS type=0 date", "date=01/01/2023"},
+		{"SMBIOS type=1 manufacturer", "type=1,manufacturer=ASUSTeK COMPUTER INC."},
+		{"SMBIOS type=1 product", "product=ROG Zephyrus G14"},
+		{"SMBIOS type=1 serial", "serial=ABC123456"},
+		{"SMBIOS type=1 uuid", "uuid=12345678-1234-1234-1234-123456789abc"},
+		{"SMBIOS type=1 version", "version=1.0"},
+		{"SMBIOS type=2 manufacturer", "type=2,manufacturer=ASUSTeK COMPUTER INC."},
+		{"SMBIOS type=2 product", "product=GA401QM"},
+		{"SMBIOS type=2 serial", "serial=B0ARD123"},
+		{"SMBIOS type=2 version", "version=Rev 1.0"},
+		{"SMBIOS type=3 manufacturer", "type=3,manufacturer=ASUSTeK COMPUTER INC."},
+		{"SMBIOS type=3 serial", "serial=CHASSIS123"},
+		{"SMBIOS type=3 asset", "asset=No Asset Tag"},
+	}
+
+	for _, check := range smbiosChecks {
+		if !containsString(argStr, check.value) {
+			t.Errorf("Missing %s: expected '%s' in args", check.name, check.value)
+		}
+	}
+
+	// Verify disk vendor/product on scsi-hd
+	if !containsString(argStr, "vendor=ASUSTeK COMPUTER INC.") {
+		t.Error("Expected scsi-hd vendor in args when UseHostDMI is enabled")
+	}
+	if !containsString(argStr, "product=SSD 970 EVO Plus") {
+		t.Error("Expected scsi-hd product in args when UseHostDMI is enabled")
+	}
+}
+
+func TestBuildQEMUArgsWithoutHostDMI(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: false,
+		},
+		HostDMI: HostDMI{
+			BoardVendor: "ASUSTeK COMPUTER INC.",
+		},
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	// Verify no SMBIOS overrides present
+	if containsString(argStr, "-smbios") {
+		t.Error("Expected no -smbios args when UseHostDMI is disabled")
+	}
+
+	// Verify no vendor/product on scsi-hd
+	if containsString(argStr, "vendor=") {
+		t.Error("Expected no vendor= on scsi-hd when UseHostDMI is disabled")
+	}
+	if containsString(argStr, "product=SSD") {
+		t.Error("Expected no product= on scsi-hd when UseHostDMI is disabled")
+	}
+}
+
+func TestBuildQEMUArgsWithHostDMIEmpty(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: true,
+		},
+		// HostDMI left at zero value
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	// When HostDMI is empty but UseHostDMI is true, no SMBIOS overrides should be emitted
+	if containsString(argStr, "-smbios") {
+		t.Error("Expected no -smbios args when HostDMI data is empty")
+	}
+
+	// No vendor/product should be added when HostDMI is empty
+	if containsString(argStr, "vendor=") {
+		t.Error("Expected no vendor= on scsi-hd when HostDMI data is empty")
+	}
+}
+
