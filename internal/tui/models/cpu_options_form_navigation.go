@@ -24,7 +24,7 @@ func (m *CPUOptionsFormModel) BuildPositions() []form.FocusPos {
 
 	// Hypervisor Stealth section
 	positions = append(positions, form.FocusPos{
-		Kind: form.FocusToggle, Label: "Hides VM from guest", Key: "HideKVM",
+		Kind: form.FocusToggle, Label: "Hide hypervisor presence", Key: "HideKVM",
 		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "HideKVM"},
 	})
 	positions = append(positions, form.FocusPos{

@@ -213,7 +213,7 @@ Hypervisor CPU features and optimizations exposed to the guest.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `hide_kvm` | `bool` | `false` | Hide KVM hypervisor signature from guest |
+| `hide_kvm` | `bool` | `false` | Hide hypervisor presence from guest (`kvm=off`, `-hypervisor`) |
 | `vendor_id` | `string` | `""` | Custom CPU vendor ID string (e.g., `"GenuineIntel"`) |
 | `hv_frequency` | `bool` | `false` | Hyper-V frequency MSRs (hv_frequencies) |
 | `hv_relaxed` | `bool` | `false` | Hyper-V relaxed timer (hv_relaxed) |
