@@ -2156,6 +2156,187 @@ func TestBuildQEMUArgsWithHostDMI(t *testing.T) {
 	}
 }
 
+func TestBuildQEMUArgsWithSLICTable(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	hostDMI := HostDMI{
+		BoardVendor: "ASUSTeK COMPUTER INC.",
+		ProductName: "ROG Zephyrus G14",
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: true,
+		},
+		HostDMI: hostDMI,
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	// Verify -acpitable flag is present with slic.dat
+	if !containsString(argStr, "-acpitable") {
+		t.Error("Expected -acpitable flag in args when UseHostDMI is enabled")
+	}
+	if !containsString(argStr, "slic.dat") {
+		t.Error("Expected slic.dat file reference in args")
+	}
+
+	// Verify the slic.dat file was created
+	slicPath := filepath.Join(vmDir, "slic.dat")
+	if _, err := os.Stat(slicPath); os.IsNotExist(err) {
+		t.Errorf("SLIC table file not created at %s", slicPath)
+	} else {
+		// Read and verify the file is valid ACPI
+		slicData, err := os.ReadFile(slicPath)
+		if err != nil {
+			t.Fatalf("Failed to read SLIC table file: %v", err)
+		}
+		// Verify signature
+		if string(slicData[0:4]) != "SLIC" {
+			t.Errorf("SLIC file signature: got %q, want %q", string(slicData[0:4]), "SLIC")
+		}
+		// Verify checksum
+		var sum uint32
+		for _, b := range slicData {
+			sum += uint32(b)
+		}
+		if sum%256 != 0 {
+			t.Error("SLIC file checksum validation failed")
+		}
+		// Verify OEM ID is from host DMI
+		if string(slicData[10:16]) != "ASUSTe" {
+			t.Errorf("SLIC OEM ID: got %q, want %q", string(slicData[10:16]), "ASUSTe")
+		}
+	}
+}
+
+func TestBuildQEMUArgsWithSLICTableFallback(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	// HostDMI with only minimal fields — should use fallback values
+	hostDMI := HostDMI{
+		BiosVendor:  "American Megatrends Inc.",
+		ProductName: "",
+		BoardName:   "Z790 AORUS MASTER",
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: true,
+		},
+		HostDMI: hostDMI,
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	if !containsString(argStr, "-acpitable") {
+		t.Error("Expected -acpitable flag in args when UseHostDMI is enabled (with minimal DMI)")
+	}
+
+	// OEM ID should fall back to "ALASKA" since BoardVendor is empty
+	slicPath := filepath.Join(vmDir, "slic.dat")
+	slicData, err := os.ReadFile(slicPath)
+	if err != nil {
+		t.Fatalf("Failed to read SLIC table file: %v", err)
+	}
+	oemID := string(slicData[10:16])
+	if oemID != "ALASKA" {
+		t.Errorf("Fallback OEM ID: got %q, want %q (from BiosVendor=%q)", oemID, "ALASKA", hostDMI.BiosVendor)
+	}
+	// OEM Table ID should use BoardName
+	oemTableID := string(slicData[16:24])
+	expectedTableID := "Z790 AOR"
+	if oemTableID != expectedTableID {
+		t.Errorf("OEM Table ID: got %q, want %q", oemTableID, expectedTableID)
+	}
+}
+
+func TestBuildQEMUArgsWithoutSLICTable(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/sda"},
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		CPUOptions: domain.CPUOptions{
+			UseHostDMI: false,
+		},
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	// Verify no -acpitable flag when UseHostDMI is disabled
+	if containsString(argStr, "-acpitable") {
+		t.Error("Did not expect -acpitable flag when UseHostDMI is disabled")
+	}
+}
+
 func TestBuildQEMUArgsWithoutHostDMI(t *testing.T) {
 	dir := t.TempDir()
 	vmDir := filepath.Join(dir, "vms", "1")
