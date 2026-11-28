@@ -101,19 +101,21 @@ func UpdateGrubVFIOIDs(vfioIDs, grubPath string, debugMode bool) error {
 	return nil
 }
 
-// UpdateGrubCPUParams updates the CPU isolation parameters (isolcpus, nohz_full, rcu_nocbs)
-// in the grub.cfg file. It creates a backup before modification and writes the updated content.
-// The caller must ensure the filesystem is writable (e.g., remounted rw for /media/usb).
+// UpdateGrubCPUParams updates the CPU isolation parameters (isolcpus, nohz_full, rcu_nocbs,
+// irqaffinity) in the grub.cfg file. It creates a backup before modification and writes the
+// updated content. The caller must ensure the filesystem is writable (e.g., remounted rw for
+// /media/usb).
 //
 // Parameters:
 //   - isolcpus: value for isolcpus= (e.g., "domain,managed_irq,0,1,2,3") or "" to remove
 //   - nohzFull:  value for nohz_full= (e.g., "0,1,2,3") or "" to remove
 //   - rcuNoCBS:  value for rcu_nocbs= (e.g., "0,1,2,3") or "" to remove
+//   - irqAffinity: value for irqaffinity= (the housekeeping CPUs, e.g., "8,9,24,25") or "" to remove
 //   - grubPath:  path to grub.cfg
-func UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, grubPath string, debugMode bool) error {
+func UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, irqAffinity, grubPath string, debugMode bool) error {
 	if debugMode {
-		log.Printf("[DEBUG] UpdateGrubCPUParams: grubPath=%s, isolcpus=%q, nohzFull=%q, rcuNoCBS=%q",
-			grubPath, isolcpus, nohzFull, rcuNoCBS)
+		log.Printf("[DEBUG] UpdateGrubCPUParams: grubPath=%s, isolcpus=%q, nohzFull=%q, rcuNoCBS=%q, irqAffinity=%q",
+			grubPath, isolcpus, nohzFull, rcuNoCBS, irqAffinity)
 	}
 
 	// 1. Read current content
@@ -147,6 +149,7 @@ func UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, grubPath string, debugMod
 	isolcpusRe := regexp.MustCompile(`\s*isolcpus=[^\s]*`)
 	nohzRe := regexp.MustCompile(`\s*nohz_full=[^\s]*`)
 	rcuRe := regexp.MustCompile(`\s*rcu_nocbs=[^\s]*`)
+	irqAffinityRe := regexp.MustCompile(`\s*irqaffinity=[^\s]*`)
 	linuxLineRe := regexp.MustCompile(`(?i)^[\t ]*linux[ \t]`)
 
 	lines := strings.Split(string(content), "\n")
@@ -156,6 +159,7 @@ func UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, grubPath string, debugMod
 		cleaned := isolcpusRe.ReplaceAllString(line, "")
 		cleaned = nohzRe.ReplaceAllString(cleaned, "")
 		cleaned = rcuRe.ReplaceAllString(cleaned, "")
+		cleaned = irqAffinityRe.ReplaceAllString(cleaned, "")
 		// If this is a linux line, append params that have non-empty values
 		if isLinux {
 			if isolcpus != "" {
@@ -167,19 +171,22 @@ func UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, grubPath string, debugMod
 			if rcuNoCBS != "" {
 				cleaned = cleaned + " rcu_nocbs=" + rcuNoCBS
 			}
+			if irqAffinity != "" {
+				cleaned = cleaned + " irqaffinity=" + irqAffinity
+			}
 		}
 		lines[i] = cleaned
 	}
 	newContent := strings.Join(lines, "\n")
 
-	if isolcpus == "" && nohzFull == "" && rcuNoCBS == "" {
+	if isolcpus == "" && nohzFull == "" && rcuNoCBS == "" && irqAffinity == "" {
 		if debugMode {
 			log.Printf("[DEBUG] UpdateGrubCPUParams: removed all CPU isolation parameters")
 		}
 	} else {
 		if debugMode {
-			log.Printf("[DEBUG] UpdateGrubCPUParams: set isolcpus=%q, nohz_full=%q, rcu_nocbs=%q on linux line(s)",
-				isolcpus, nohzFull, rcuNoCBS)
+			log.Printf("[DEBUG] UpdateGrubCPUParams: set isolcpus=%q, nohz_full=%q, rcu_nocbs=%q, irqaffinity=%q on linux line(s)",
+				isolcpus, nohzFull, rcuNoCBS, irqAffinity)
 		}
 	}
 

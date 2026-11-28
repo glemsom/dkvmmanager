@@ -185,7 +185,7 @@ Each mapping:
 | `vcpu_id` | `int` | yes | — | Guest vCPU index |
 | `host_cpu_id` | `int` | yes | — | Host logical CPU ID |
 
-When pinning is enabled, DKVM also updates the kernel command-line via GRUB (`isolcpus=`, `nohz_full=`, `rcu_nocbs=`) for the mapped host CPUs.
+When pinning is enabled, DKVM also updates the kernel command-line via GRUB (`isolcpus=`, `nohz_full=`, `rcu_nocbs=`) for the mapped host CPUs, plus `irqaffinity=` for the housekeeping CPUs (every host CPU that is not mapped to a vCPU).
 
 **Example:**
 

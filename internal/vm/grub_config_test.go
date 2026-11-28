@@ -321,7 +321,7 @@ menuentry 'DKVM' {
 	}
 }
 
-func TestUpdateGrubCPUParams_AddAllThree(t *testing.T) {
+func TestUpdateGrubCPUParams_AddAllFour(t *testing.T) {
 	dir := t.TempDir()
 	grubPath := filepath.Join(dir, "grub.cfg")
 
@@ -337,7 +337,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	if err := UpdateGrubCPUParams("domain,managed_irq,0,1,2,3", "0,1,2,3", "0,1,2,3", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("domain,managed_irq,0,1,2,3", "0,1,2,3", "0,1,2,3", "4,5,6,7", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -356,6 +356,9 @@ menuentry 'DKVM' {
 	if !strings.Contains(result, "rcu_nocbs=0,1,2,3") {
 		t.Errorf("Expected rcu_nocbs parameter not found. Got:\n%s", result)
 	}
+	if !strings.Contains(result, "irqaffinity=4,5,6,7") {
+		t.Errorf("Expected irqaffinity parameter not found. Got:\n%s", result)
+	}
 }
 
 func TestUpdateGrubCPUParams_ReplaceExisting(t *testing.T) {
@@ -366,7 +369,7 @@ func TestUpdateGrubCPUParams_ReplaceExisting(t *testing.T) {
 set timeout=5
 
 menuentry 'DKVM' {
-	linux /vmlinuz root=/dev/sda1 ro quiet isolcpus=domain,managed_irq,0,1 nohz_full=0,1 rcu_nocbs=0,1
+	linux /vmlinuz root=/dev/sda1 ro quiet isolcpus=domain,managed_irq,0,1 nohz_full=0,1 rcu_nocbs=0,1 irqaffinity=2,3
 	initrd /initrd.img
 }
 `
@@ -374,7 +377,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	if err := UpdateGrubCPUParams("domain,managed_irq,2,3", "2,3", "2,3", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("domain,managed_irq,2,3", "2,3", "2,3", "0,1,4,5", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -390,6 +393,12 @@ menuentry 'DKVM' {
 	if strings.Contains(result, "isolcpus=domain,managed_irq,0,1") {
 		t.Errorf("Old isolcpus should have been replaced. Got:\n%s", result)
 	}
+	if !strings.Contains(result, "irqaffinity=0,1,4,5") {
+		t.Errorf("Expected new irqaffinity not found. Got:\n%s", result)
+	}
+	if strings.Contains(result, "irqaffinity=2,3") {
+		t.Errorf("Old irqaffinity should have been replaced. Got:\n%s", result)
+	}
 }
 
 func TestUpdateGrubCPUParams_RemoveAll(t *testing.T) {
@@ -400,7 +409,7 @@ func TestUpdateGrubCPUParams_RemoveAll(t *testing.T) {
 set timeout=5
 
 menuentry 'DKVM' {
-	linux /vmlinuz root=/dev/sda1 ro quiet isolcpus=domain,managed_irq,0,1,2,3 nohz_full=0,1,2,3 rcu_nocbs=0,1,2,3
+	linux /vmlinuz root=/dev/sda1 ro quiet isolcpus=domain,managed_irq,0,1,2,3 nohz_full=0,1,2,3 rcu_nocbs=0,1,2,3 irqaffinity=4,5,6,7
 	initrd /initrd.img
 }
 `
@@ -408,7 +417,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	if err := UpdateGrubCPUParams("", "", "", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("", "", "", "", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -417,7 +426,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs="} {
+	for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs=", "irqaffinity="} {
 		if strings.Contains(string(content), param) {
 			t.Errorf("%s should have been removed. Got:\n%s", param, string(content))
 		}
@@ -441,7 +450,7 @@ menuentry 'DKVM' {
 	}
 
 	// Add CPU params
-	if err := UpdateGrubCPUParams("domain,managed_irq,0,1", "0,1", "0,1", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("domain,managed_irq,0,1", "0,1", "0,1", "2,3", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -473,6 +482,9 @@ menuentry 'DKVM' {
 	if !strings.Contains(result, "isolcpus=domain,managed_irq,0,1") {
 		t.Errorf("isolcpus should be preserved after adding VFIO params. Got:\n%s", result)
 	}
+	if !strings.Contains(result, "irqaffinity=2,3") {
+		t.Errorf("irqaffinity should be preserved after adding VFIO params. Got:\n%s", result)
+	}
 	if !strings.Contains(result, "vfio-pci.ids=8086:15d4") {
 		t.Errorf("vfio-pci.ids should be updated. Got:\n%s", result)
 	}
@@ -495,7 +507,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	if err := UpdateGrubCPUParams("domain,managed_irq,4,5", "4,5", "4,5", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("domain,managed_irq,4,5", "4,5", "4,5", "0,1,2,3", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -506,7 +518,7 @@ menuentry 'DKVM' {
 	result := string(content)
 
 	// Each param should appear exactly once
-	for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs="} {
+	for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs=", "irqaffinity="} {
 		count := strings.Count(result, param)
 		if count != 1 {
 			t.Errorf("Expected exactly 1 occurrence of %s, got %d. Got:\n%s", param, count, result)
@@ -531,7 +543,7 @@ menuentry 'DKVM' {
 		t.Fatal(err)
 	}
 
-	if err := UpdateGrubCPUParams("domain,managed_irq,2,3", "2,3", "2,3", grubPath, false); err != nil {
+	if err := UpdateGrubCPUParams("domain,managed_irq,2,3", "2,3", "2,3", "0,1,4,5", grubPath, false); err != nil {
 		t.Fatalf("UpdateGrubCPUParams(, false) error: %v", err)
 	}
 
@@ -543,7 +555,7 @@ menuentry 'DKVM' {
 	for _, line := range strings.Split(string(content), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if !strings.HasPrefix(trimmed, "linux") {
-			for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs="} {
+			for _, param := range []string{"isolcpus=", "nohz_full=", "rcu_nocbs=", "irqaffinity="} {
 				if strings.Contains(line, param) {
 					t.Errorf("%s should not appear on non-linux line: %s", param, line)
 				}
@@ -554,6 +566,78 @@ menuentry 'DKVM' {
 	// Params should appear on the linux line
 	if !strings.Contains(string(content), "isolcpus=domain,managed_irq,2,3") {
 		t.Errorf("Expected isolcpus on linux line. Got:\n%s", string(content))
+	}
+}
+
+func TestBuildHousekeepingCPUList(t *testing.T) {
+	topo := domain.HostCPUTopology{
+		Dies: []domain.CPUDie{
+			{ID: 0, LogicalCPUs: []int{0, 1, 2, 3, 4, 5}},
+			{ID: 1, LogicalCPUs: []int{6, 7, 8, 9, 10, 11}},
+		},
+		TotalCPUs: 12,
+	}
+
+	tests := []struct {
+		name     string
+		mappings []domain.VCPUToHostMapping
+		topo     domain.HostCPUTopology
+		expected string
+	}{
+		{
+			name:     "no mappings leaves default mask alone",
+			mappings: []domain.VCPUToHostMapping{},
+			topo:     topo,
+			expected: "",
+		},
+		{
+			name: "complement of pinned CPUs sorted across dies",
+			mappings: []domain.VCPUToHostMapping{
+				{VCPUID: 0, HostCPUID: 10},
+				{VCPUID: 1, HostCPUID: 0},
+				{VCPUID: 2, HostCPUID: 5},
+			},
+			topo:     topo,
+			expected: "1,2,3,4,6,7,8,9,11",
+		},
+		{
+			name: "every CPU pinned yields no parameter",
+			mappings: func() []domain.VCPUToHostMapping {
+				var all []domain.VCPUToHostMapping
+				for cpu := 0; cpu < 12; cpu++ {
+					all = append(all, domain.VCPUToHostMapping{VCPUID: cpu, HostCPUID: cpu})
+				}
+				return all
+			}(),
+			topo:     topo,
+			expected: "",
+		},
+		{
+			name: "mapping outside scanned CPUs is ignored",
+			mappings: []domain.VCPUToHostMapping{
+				{VCPUID: 0, HostCPUID: 0},
+				{VCPUID: 1, HostCPUID: 99},
+			},
+			topo:     topo,
+			expected: "1,2,3,4,5,6,7,8,9,10,11",
+		},
+		{
+			name: "empty topology yields no parameter",
+			mappings: []domain.VCPUToHostMapping{
+				{VCPUID: 0, HostCPUID: 0},
+			},
+			topo:     domain.HostCPUTopology{TotalCPUs: 12},
+			expected: "",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := buildHousekeepingCPUList(tc.mappings, tc.topo); got != tc.expected {
+				t.Errorf("buildHousekeepingCPUList(%d mappings) = %q, want %q",
+					len(tc.mappings), got, tc.expected)
+			}
+		})
 	}
 }
 

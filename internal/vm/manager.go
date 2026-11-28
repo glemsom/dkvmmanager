@@ -234,7 +234,7 @@ func (m *Manager) ApplyVFIOIDsToKernel() error {
 }
 
 // ApplyCPUParamsToKernel reads the current vCPU pinning config, builds CPU isolation
-// parameter strings (isolcpus, nohz_full, rcu_nocbs), and writes them to grub.cfg.
+// parameter strings (isolcpus, nohz_full, rcu_nocbs, irqaffinity), and writes them to grub.cfg.
 // It returns an error if the config cannot be read, or the grub.cfg cannot be updated.
 func (m *Manager) ApplyCPUParamsToKernel() error {
 	if m.debugMode {
@@ -259,16 +259,27 @@ func (m *Manager) ApplyCPUParamsToKernel() error {
 	cpuList := buildHostCPUList(pinning.Mappings)
 
 	// Build parameter values
-	var isolcpus, nohzFull, rcuNoCBS string
+	var isolcpus, nohzFull, rcuNoCBS, irqAffinity string
 	if cpuList != "" {
 		isolcpus = "domain,managed_irq," + cpuList
 		nohzFull = cpuList
 		rcuNoCBS = cpuList
+
+		// Non-managed IRQs inherit the default affinity mask, which still spans every
+		// CPU unless irqaffinity= is set: isolcpus=managed_irq only redirects interrupts
+		// whose affinity the kernel manages. Point the default mask at the housekeeping
+		// CPUs so host interrupts cannot land on the cores running guest vCPUs.
+		hostTopo, err := NewCPUScanner().ScanTopology()
+		if err != nil {
+			log.Printf("[WARN] ApplyCPUParamsToKernel: host topology scan failed, leaving irqaffinity unset: %v", err)
+		} else {
+			irqAffinity = buildHousekeepingCPUList(pinning.Mappings, hostTopo)
+		}
 	}
 
 	if m.debugMode {
-		log.Printf("[DEBUG] ApplyCPUParamsToKernel: cpuList=%q, isolcpus=%q, nohzFull=%q, rcuNoCBS=%q",
-			cpuList, isolcpus, nohzFull, rcuNoCBS)
+		log.Printf("[DEBUG] ApplyCPUParamsToKernel: cpuList=%q, isolcpus=%q, nohzFull=%q, rcuNoCBS=%q, irqAffinity=%q",
+			cpuList, isolcpus, nohzFull, rcuNoCBS, irqAffinity)
 	}
 
 	// Get grub config path
@@ -295,7 +306,7 @@ func (m *Manager) ApplyCPUParamsToKernel() error {
 	}
 
 	// Update grub.cfg
-	if err := UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, grubPath, m.debugMode); err != nil {
+	if err := UpdateGrubCPUParams(isolcpus, nohzFull, rcuNoCBS, irqAffinity, grubPath, m.debugMode); err != nil {
 		if m.debugMode {
 			log.Printf("[DEBUG] ApplyCPUParamsToKernel: UpdateGrubCPUParams failed: %v", err)
 		}
@@ -394,6 +405,41 @@ func buildHostCPUList(mappings []domain.VCPUToHostMapping) string {
 		parts = append(parts, strconv.Itoa(c))
 	}
 	return strings.Join(parts, ",")
+}
+
+// buildHousekeepingCPUList returns the host CPUs that are not pinned to a guest vCPU,
+// formatted for irqaffinity=. These are the CPUs that keep servicing host interrupts,
+// unbound workqueues and kernel threads.
+//
+// It returns "" when nothing is pinned, when every host CPU is pinned, or when the
+// topology scan yielded no CPUs — in which case no irqaffinity= parameter is written.
+func buildHousekeepingCPUList(mappings []domain.VCPUToHostMapping, hostTopo domain.HostCPUTopology) string {
+	pinned := make(map[int]bool, len(mappings))
+	for _, m := range mappings {
+		pinned[m.HostCPUID] = true
+	}
+
+	var cpus []int
+	for _, die := range hostTopo.Dies {
+		cpus = append(cpus, die.LogicalCPUs...)
+	}
+	if len(cpus) == 0 {
+		return ""
+	}
+	sort.Ints(cpus)
+
+	housekeeping := make([]string, 0, len(cpus))
+	for _, cpu := range cpus {
+		if !pinned[cpu] {
+			housekeeping = append(housekeeping, strconv.Itoa(cpu))
+		}
+	}
+
+	// Nothing to restrict: either no mapping exists or every CPU is pinned.
+	if len(housekeeping) == 0 || len(housekeeping) == len(cpus) {
+		return ""
+	}
+	return strings.Join(housekeeping, ",")
 }
 
 // detectMountPath checks if a file path resides under /media/usb and returns

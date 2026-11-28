@@ -152,6 +152,14 @@ The **Apply to Kernel** button writes CPU isolation parameters to `/media/usb/bo
 | `isolcpus=` | Isolate host CPUs from scheduler |
 | `nohz_full=` | Disable timer ticks on isolated CPUs |
 | `rcu_nocbs=` | Offload RCU callbacks from isolated CPUs |
+| `irqaffinity=` | Keep host IRQs on the housekeeping CPUs |
+
+`irqaffinity=` is written as the complement of the mapped host CPUs — every host CPU
+that is **not** pinned to a guest vCPU. `isolcpus=managed_irq` only redirects interrupts
+whose affinity the kernel manages (per-queue MSI-X), so without `irqaffinity=` the
+remaining IRQs (NIC, USB, IOMMU, PCIe hotplug) keep the default all-CPU mask and keep
+firing on the cores running guest vCPUs. No parameter is written when nothing is pinned
+or when every host CPU is pinned.
 
 A `.bak` backup is created before writing. The filesystem must be writable (remount rw if needed). A status message shows success or error after the async operation completes.
 
