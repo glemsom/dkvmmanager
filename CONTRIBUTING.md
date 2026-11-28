@@ -156,10 +156,12 @@ opens a **Release PR** containing:
 Maintainers review the Release PR, verify changelog accuracy, and merge when
 ready.
 
-> **Important:** `release-please` only updates the `VERSION` file. The Go
-> constant `version.Version` in `internal/version/version.go` must be synced
-> manually. Use `make bump-version NEW_VERSION=<version>` to update both files
-> atomically, or run `make test` (which catches mismatches) before merging.
+> **Version sync:** `release-please` updates the `VERSION` file and, through the
+> `extra-files` entry in `.release-please-config.json`, the generated
+> `internal/version/version_gen.go` as well — its `x-release-please-version`
+> annotation is what the generic updater rewrites, so don't remove it. For a
+> manual bump use `make bump-version NEW_VERSION=<version>`, which regenerates
+> both. `make test` fails if they ever diverge.
 
 ### GoReleaser
 

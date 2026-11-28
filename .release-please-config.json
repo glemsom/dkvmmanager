@@ -2,6 +2,12 @@
   "release-type": "simple",
   "changelog-path": "CHANGELOG.md",
   "version-file": "VERSION",
+  "extra-files": [
+    {
+      "type": "generic",
+      "path": "internal/version/version_gen.go"
+    }
+  ],
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
   "changelog-sections": [

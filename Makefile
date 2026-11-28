@@ -44,7 +44,7 @@ generate-mod: ## Generate go.mod and go.sum in Docker, copy to host
 
 .PHONY: generate-version
 generate-version: ## Generate internal/version/version_gen.go from VERSION file
-	@printf '%s\n' '// Code generated from VERSION file. DO NOT EDIT.' '' 'package version' '' '// Version holds the current version of the application.' '// Can be overridden at build time using -ldflags.' 'var Version = "$(shell cat VERSION)"' > internal/version/version_gen.go
+	@printf '%s\n' '// Code generated from VERSION file. DO NOT EDIT.' '' 'package version' '' '// Version holds the current version of the application.' '// Can be overridden at build time using -ldflags.' 'var Version = "$(shell cat VERSION)" // x-release-please-version' > internal/version/version_gen.go
 	@echo "Generated internal/version/version_gen.go from VERSION"
 
 .PHONY: coverage

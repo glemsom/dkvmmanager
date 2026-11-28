@@ -3,6 +3,7 @@ package version
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -23,6 +24,23 @@ func TestVersionMatchesVERSIONFile(t *testing.T) {
 
 	if Version != want {
 		t.Errorf("version.Version = %q, VERSION file = %q — they must agree", Version, want)
+	}
+}
+
+// TestVersionGenHasReleasePleaseAnnotation guards the release-please wiring in
+// .release-please-config.json: the generic updater only rewrites the version on
+// lines carrying this annotation, so losing it silently breaks version syncing
+// and reintroduces the VERSION/version_gen.go drift.
+func TestVersionGenHasReleasePleaseAnnotation(t *testing.T) {
+	repoRoot := findRepoRoot(t)
+	content, err := os.ReadFile(filepath.Join(repoRoot, "internal", "version", "version_gen.go"))
+	if err != nil {
+		t.Fatalf("cannot read version_gen.go: %v", err)
+	}
+
+	if !strings.Contains(string(content), "x-release-please-version") {
+		t.Errorf("version_gen.go is missing the x-release-please-version annotation; " +
+			"release-please will not update version.Version (see extra-files in .release-please-config.json)")
 	}
 }
 
