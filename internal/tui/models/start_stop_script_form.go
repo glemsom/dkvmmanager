@@ -280,6 +280,11 @@ func (m *StartStopScriptFormModel) effectiveCursor(key string, val string) int {
 	return off
 }
 
+// CursorOffset returns the effective cursor offset for the given position.
+func (m *StartStopScriptFormModel) CursorOffset(pos form.FocusPos) int {
+	return m.effectiveCursor(pos.Key, m.getScriptPath(pos.Key))
+}
+
 // --- Backward-compatible Init/Update/View ---
 
 // Init implements tea.Model (for backward compatibility).

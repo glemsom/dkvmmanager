@@ -122,6 +122,12 @@ type spaceHandler interface {
 	HandleSpace(pos FocusPos)
 }
 
+// cursorReporter is an optional interface for forms that track a text cursor
+// offset per field, so the framework can pass the real offset to RenderPosition.
+type cursorReporter interface {
+	CursorOffset(pos FocusPos) int
+}
+
 // Update implements tea.Model.
 func (sf *ScrollableForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -206,12 +212,14 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "backspace":
 		pos := sf.currentPos()
 		sf.model.HandleBackspace(pos)
+		sf.reportCursor(pos)
 		sf.syncViewport()
 		return sf, nil
 
 	case "delete":
 		pos := sf.currentPos()
 		sf.model.HandleDelete(pos)
+		sf.reportCursor(pos)
 		sf.syncViewport()
 		return sf, nil
 
@@ -235,6 +243,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if len(key) == 1 {
 			pos := sf.currentPos()
 			sf.model.HandleChar(pos, key)
+			sf.reportCursor(pos)
 			sf.syncViewport()
 			return sf, nil
 		}
@@ -341,6 +350,17 @@ func (sf *ScrollableForm) cursorOffset(key string) int {
 		return off
 	}
 	return -1
+}
+
+// reportCursor refreshes the cached cursor offset from the model, if it
+// reports one for the given position.
+func (sf *ScrollableForm) reportCursor(pos FocusPos) {
+	if pos.Kind != FocusText {
+		return
+	}
+	if cr, ok := sf.model.(cursorReporter); ok {
+		sf.setCursorOffset(pos.Key, cr.CursorOffset(pos))
+	}
 }
 
 // setCursorOffset sets the cursor offset for a field key.

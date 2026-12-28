@@ -11,22 +11,22 @@ import (
 // --- Mock FormModel for testing ---
 
 type mockFormModel struct {
-	positions    []FocusPos
-	focusIndex   int
-	header       string
-	footer       string
-	positionOut  string
-	enterResult  FormResult
-	enterCmd     tea.Cmd
-	setSizeW     int
-	setSizeH     int
-	setFocused   *bool
-	onEnterCalled  bool
-	onExitCalled   bool
-	handleCharPos  FocusPos
-	handleCharCh   string
-	handleBsPos    FocusPos
-	handleDelPos   FocusPos
+	positions     []FocusPos
+	focusIndex    int
+	header        string
+	footer        string
+	positionOut   string
+	enterResult   FormResult
+	enterCmd      tea.Cmd
+	setSizeW      int
+	setSizeH      int
+	setFocused    *bool
+	onEnterCalled bool
+	onExitCalled  bool
+	handleCharPos FocusPos
+	handleCharCh  string
+	handleBsPos   FocusPos
+	handleDelPos  FocusPos
 }
 
 func (m *mockFormModel) BuildPositions() []FocusPos {
@@ -40,10 +40,10 @@ func (m *mockFormModel) BuildPositions() []FocusPos {
 	return m.positions
 }
 
-func (m *mockFormModel) CurrentIndex() int             { return m.focusIndex }
-func (m *mockFormModel) SetFocusIndex(i int)            { m.focusIndex = i }
-func (m *mockFormModel) RenderHeader() string           { return m.header }
-func (m *mockFormModel) RenderFooter() string           { return m.footer }
+func (m *mockFormModel) CurrentIndex() int    { return m.focusIndex }
+func (m *mockFormModel) SetFocusIndex(i int)  { m.focusIndex = i }
+func (m *mockFormModel) RenderHeader() string { return m.header }
+func (m *mockFormModel) RenderFooter() string { return m.footer }
 func (m *mockFormModel) RenderPosition(pos FocusPos, focused bool, cursorOffset int) string {
 	return m.positionOut
 }
@@ -60,10 +60,10 @@ func (m *mockFormModel) HandleBackspace(pos FocusPos) {
 func (m *mockFormModel) HandleDelete(pos FocusPos) {
 	m.handleDelPos = pos
 }
-func (m *mockFormModel) OnEnter()               { m.onEnterCalled = true }
-func (m *mockFormModel) OnExit()                { m.onExitCalled = true }
-func (m *mockFormModel) SetSize(w, h int)       { m.setSizeW = w; m.setSizeH = h }
-func (m *mockFormModel) SetFocused(f bool)      { m.setFocused = &f }
+func (m *mockFormModel) OnEnter()          { m.onEnterCalled = true }
+func (m *mockFormModel) OnExit()           { m.onExitCalled = true }
+func (m *mockFormModel) SetSize(w, h int)  { m.setSizeW = w; m.setSizeH = h }
+func (m *mockFormModel) SetFocused(f bool) { m.setFocused = &f }
 
 // --- Tracer Bullet: ScrollableForm viewport initialization ---
 
@@ -439,11 +439,11 @@ type multiLineFormModel struct {
 	positionLines map[string]string
 }
 
-func (m *multiLineFormModel) BuildPositions() []FocusPos         { return m.positions }
-func (m *multiLineFormModel) CurrentIndex() int                  { return m.focusIndex }
-func (m *multiLineFormModel) SetFocusIndex(i int)                { m.focusIndex = i }
-func (m *multiLineFormModel) RenderHeader() string               { return m.header }
-func (m *multiLineFormModel) RenderFooter() string               { return m.footer }
+func (m *multiLineFormModel) BuildPositions() []FocusPos { return m.positions }
+func (m *multiLineFormModel) CurrentIndex() int          { return m.focusIndex }
+func (m *multiLineFormModel) SetFocusIndex(i int)        { m.focusIndex = i }
+func (m *multiLineFormModel) RenderHeader() string       { return m.header }
+func (m *multiLineFormModel) RenderFooter() string       { return m.footer }
 func (m *multiLineFormModel) RenderPosition(pos FocusPos, focused bool, cursorOffset int) string {
 	if out, ok := m.positionLines[pos.Key]; ok {
 		return out
@@ -451,13 +451,13 @@ func (m *multiLineFormModel) RenderPosition(pos FocusPos, focused bool, cursorOf
 	return pos.Label
 }
 func (m *multiLineFormModel) HandleEnter(pos FocusPos) (FormResult, tea.Cmd) { return ResultNone, nil }
-func (m *multiLineFormModel) HandleChar(pos FocusPos, ch string)              {}
-func (m *multiLineFormModel) HandleBackspace(pos FocusPos)                    {}
-func (m *multiLineFormModel) HandleDelete(pos FocusPos)                       {}
-func (m *multiLineFormModel) OnEnter()                                        {}
-func (m *multiLineFormModel) OnExit()                                         {}
-func (m *multiLineFormModel) SetSize(w, h int)                                {}
-func (m *multiLineFormModel) SetFocused(f bool)                               {}
+func (m *multiLineFormModel) HandleChar(pos FocusPos, ch string)             {}
+func (m *multiLineFormModel) HandleBackspace(pos FocusPos)                   {}
+func (m *multiLineFormModel) HandleDelete(pos FocusPos)                      {}
+func (m *multiLineFormModel) OnEnter()                                       {}
+func (m *multiLineFormModel) OnExit()                                        {}
+func (m *multiLineFormModel) SetSize(w, h int)                               {}
+func (m *multiLineFormModel) SetFocused(f bool)                              {}
 
 func TestScrollableForm_ScrollsToMultilinePosition(t *testing.T) {
 	// Simulate a form like vCPU Pinning with 3 positions where
@@ -894,5 +894,74 @@ func TestScrollableForm_MouseMotion_DoesNotCrash(t *testing.T) {
 	}
 	if cmd != nil {
 		t.Errorf("expected nil cmd from MouseMotionMsg, got %v", cmd)
+	}
+}
+
+// --- Cursor offset reporting ---
+
+type cursorMockFormModel struct {
+	mockFormModel
+	positions []FocusPos
+	offsets   map[string]int
+}
+
+func (m *cursorMockFormModel) CursorOffset(pos FocusPos) int {
+	if off, ok := m.offsets[pos.Key]; ok {
+		return off
+	}
+	return -1
+}
+
+func TestScrollableForm_Char_ReportsCursorOffset(t *testing.T) {
+	mock := &cursorMockFormModel{
+		positions: []FocusPos{{Kind: FocusText, Label: "Name", Key: "name"}},
+		offsets:   map[string]int{"name": 1},
+	}
+	sf := NewScrollableForm(mock)
+	res, _ := sf.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	sf = res.(*ScrollableForm)
+
+	mock.offsets["name"] = 2
+
+	res, _ = sf.Update(tea.KeyPressMsg{Text: "x"})
+	sf = res.(*ScrollableForm)
+
+	if got := sf.cursorOffset("name"); got != 2 {
+		t.Fatalf("expected rendered offset 2 after char, got %d", got)
+	}
+}
+
+func TestScrollableForm_BackspaceAndDelete_ReportCursorOffset(t *testing.T) {
+	mock := &cursorMockFormModel{
+		positions: []FocusPos{{Kind: FocusText, Label: "Name", Key: "name"}},
+		offsets:   map[string]int{"name": 2},
+	}
+	sf := NewScrollableForm(mock)
+	res, _ := sf.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	sf = res.(*ScrollableForm)
+
+	mock.offsets["name"] = 1
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	sf = res.(*ScrollableForm)
+	if got := sf.cursorOffset("name"); got != 1 {
+		t.Fatalf("expected rendered offset 1 after backspace, got %d", got)
+	}
+
+	mock.offsets["name"] = 0
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	sf = res.(*ScrollableForm)
+	if got := sf.cursorOffset("name"); got != 0 {
+		t.Fatalf("expected rendered offset 0 after delete, got %d", got)
+	}
+}
+
+func TestScrollableForm_ModelWithoutCursorReporter_UsesDefault(t *testing.T) {
+	mock := &mockFormModel{}
+	sf := NewScrollableForm(mock)
+	res, _ := sf.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	sf = res.(*ScrollableForm)
+
+	if off := sf.cursorOffset("name"); off != -1 {
+		t.Fatalf("expected default offset -1, got %d", off)
 	}
 }

@@ -634,3 +634,47 @@ func TestStartStopScriptFormBackspaceDeleteEmptyField(t *testing.T) {
 		t.Errorf("Expected empty StartScript, got %q", fm.config.StartScript)
 	}
 }
+
+func TestStartStopScriptForm_ScrollableChar_DrawsCursor(t *testing.T) {
+	mgr := createTestVMManagerForScript(t)
+	sm, err := NewStartStopScriptModel(mgr.Repository())
+	if err != nil {
+		t.Fatalf("Failed to create model: %v", err)
+	}
+
+	model, _ := sm.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	sm = model.(*StartStopScriptModel)
+
+	// focusIndex 0 = toggle; 1 = start_path
+	for i := 0; i < 1; i++ {
+		model, _ = sm.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+		sm = model.(*StartStopScriptModel)
+	}
+
+	model, _ = sm.Update(tea.KeyPressMsg{Text: "a"})
+	sm = model.(*StartStopScriptModel)
+
+	if got := sm.View().Content; !strings.Contains(got, "▌") {
+		t.Fatalf("expected cursor indicator in view, got:\n%s", got)
+	}
+}
+
+func TestStartStopScriptForm_CursorOffset(t *testing.T) {
+	mgr := createTestVMManagerForScript(t)
+	sm, err := NewStartStopScriptModel(mgr.Repository())
+	if err != nil {
+		t.Fatalf("Failed to create model: %v", err)
+	}
+	fm := sm.Form()
+	pos := form.FocusPos{Kind: form.FocusText, Label: "Start Script", Key: "start_path"}
+
+	val := fm.getScriptPath(pos.Key)
+	if got := fm.CursorOffset(pos); got != len(val) {
+		t.Fatalf("expected offset %d, got %d", len(val), got)
+	}
+
+	fm.HandleChar(pos, "z")
+	if got := fm.CursorOffset(pos); got != len(fm.getScriptPath(pos.Key)) {
+		t.Fatalf("expected offset at end after char, got %d", got)
+	}
+}
