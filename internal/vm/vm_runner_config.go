@@ -327,7 +327,7 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 				devArg += fmt.Sprintf(",product=%s", escapeQEMUValue(diskProduct))
 			}
 			args = append(args,
-				"-drive", fmt.Sprintf("if=none,cache=none,aio=native,discard=unmap,detect-zeroes=unmap,format=raw,file=%s,id=drive%d", disk, i),
+				"-drive", fmt.Sprintf("if=none,cache=none,aio=native,discard=unmap,detect-zeroes=unmap,format=raw,file=%s,id=drive%d", escapeQEMUValue(disk), i),
 				"-device", devArg,
 			)
 		}
@@ -338,7 +338,7 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		if cd == "" {
 			continue
 		}
-		args = append(args, "-drive", fmt.Sprintf("file=%s,media=cdrom", cd))
+		args = append(args, "-drive", fmt.Sprintf("file=%s,media=cdrom", escapeQEMUValue(cd)))
 	}
 
 	// PCI Passthrough

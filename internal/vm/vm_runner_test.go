@@ -2566,3 +2566,41 @@ func TestBuildQEMUArgsUSBDeviceWithoutBusID(t *testing.T) {
 		t.Errorf("Expected no host= for empty BusID, got %q", argStr)
 	}
 }
+
+func TestBuildQEMUDiskPathsEscaped(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	vm := &domain.VM{
+		ID:        "1",
+		Name:      "test-vm",
+		HardDisks: []string{"/dev/vg0,lv-root"},
+		CDROMs:    []string{"/mnt/isos,rhel.iso"},
+	}
+
+	runner := NewVMRunner(vm, &config.Config{DataFolder: dir}, RunConfig{}, false)
+
+	argStr := string(joinArgs(runner.buildQEMUArgs(vmDir)))
+
+	checks := []struct {
+		name  string
+		value string
+	}{
+		{"disk path escaped", "file=/dev/vg0,,lv-root,id=drive0"},
+		{"cdrom path escaped", "file=/mnt/isos,,rhel.iso,media=cdrom"},
+	}
+	for _, check := range checks {
+		if !containsString(argStr, check.value) {
+			t.Errorf("Missing %s: expected '%s' in args", check.name, check.value)
+		}
+	}
+}
