@@ -19,7 +19,7 @@ func (m *USBPassthroughFormModel) validateAndSaveCmd() (form.FormResult, tea.Cmd
 	// Build config from selected devices
 	var devices []domain.USBPassthroughDevice
 	for _, dev := range m.devices {
-		key := usbDeviceKey(dev.Vendor, dev.Product)
+		key := usbDeviceKey(dev.Vendor, dev.Product, dev.ID)
 		if !m.selected[key] {
 			continue
 		}

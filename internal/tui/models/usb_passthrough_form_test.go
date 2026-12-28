@@ -2,12 +2,14 @@
 package models
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/domain"
 	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
+	"github.com/glemsom/dkvmmanager/internal/vm"
 )
 
 // --- Test Fixtures ---
@@ -259,7 +261,7 @@ func TestUSBToggleViaSpaceKey(t *testing.T) {
 func TestUSBToggleDevice(t *testing.T) {
 	m := newTestUSBForm(t)
 
-	key := usbDeviceKey("046d", "c52b")
+	key := usbDeviceKey("046d", "c52b", "1-1.2")
 
 	// Initially not selected
 	if m.selected[key] {
@@ -411,20 +413,24 @@ func TestUSBFormEmptyDevices(t *testing.T) {
 	}
 }
 
-// TestUSBFormBuildPositionsKeyFormat verifies device keys use vendor:product format
+// TestUSBFormBuildPositionsKeyFormat verifies device keys use the sysfs BusID
 func TestUSBFormBuildPositionsKeyFormat(t *testing.T) {
 	m := newTestUSBForm(t)
 
 	positions := m.BuildPositions()
 
+	toggles := 0
 	for _, pos := range positions {
-		if pos.Kind == form.FocusToggle {
-			// Key should be in vendor:product format
-			parts := strings.Split(pos.Key, ":")
-			if len(parts) != 2 {
-				t.Errorf("Toggle key should be in vendor:product format, got: %s", pos.Key)
-			}
+		if pos.Kind != form.FocusToggle {
+			continue
 		}
+		toggles++
+		if pos.Key != m.getDeviceByID(pos.Key).ID {
+			t.Errorf("Toggle key %q should equal the device BusID", pos.Key)
+		}
+	}
+	if toggles != len(m.devices) {
+		t.Errorf("Expected %d toggles, got %d", len(m.devices), toggles)
 	}
 }
 
@@ -448,5 +454,68 @@ func TestUSBFormPositionCountMatchesDevices(t *testing.T) {
 	expected := len(m.devices) + 1
 	if len(positions) != expected {
 		t.Errorf("Expected %d positions (%d devices + 1 save), got %d", expected, len(m.devices), len(positions))
+	}
+}
+
+func TestUSBFormIdenticalDonglesHaveDistinctKeys(t *testing.T) {
+	m := &USBPassthroughFormModel{
+		repo:          nil,
+		devices: []domain.USBDevice{
+			{Vendor: "046d", Product: "c52b", Name: "Dongle A", ID: "5-1"},
+			{Vendor: "046d", Product: "c52b", Name: "Dongle B", ID: "5-2"},
+		},
+		selected: make(map[string]bool),
+		errors:   make(map[string]string),
+	}
+
+	positions := m.BuildPositions()
+
+	if positions[0].Key == positions[1].Key {
+		t.Errorf("Identical dongles share key %q; want distinct keys", positions[0].Key)
+	}
+
+	m.toggleDevice(positions[0].Key)
+	if !m.selected[positions[0].Key] {
+		t.Errorf("Expected %s selected after toggle", positions[0].Key)
+	}
+	if m.selected[positions[1].Key] {
+		t.Errorf("Toggling %s also selected %s", positions[0].Key, positions[1].Key)
+	}
+}
+
+func TestUSBFormSavesBothIdenticalDongles(t *testing.T) {
+	repo, err := vm.NewRepository(filepath.Join(t.TempDir(), "dkvmmanager", "vms.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m := &USBPassthroughFormModel{
+		repo:          repo,
+		hostDiscovery: &noopHostDiscovery{},
+		devices: []domain.USBDevice{
+			{Vendor: "046d", Product: "c52b", Name: "Dongle A", ID: "5-1"},
+			{Vendor: "046d", Product: "c52b", Name: "Dongle B", ID: "5-2"},
+		},
+		selected: map[string]bool{
+			usbDeviceKey("046d", "c52b", "5-1"): true,
+			usbDeviceKey("046d", "c52b", "5-2"): true,
+		},
+		errors: make(map[string]string),
+	}
+
+	result, _ := m.validateAndSaveCmd()
+	if result == form.ResultNone {
+		t.Fatalf("Expected save to succeed, got error %v", m.errors)
+	}
+
+	var cfg domain.USBPassthroughConfig
+	if err := repo.GetConfig("usb_passthrough", &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Devices) != 2 {
+		t.Fatalf("Expected 2 saved devices, got %d", len(cfg.Devices))
+	}
+	if cfg.Devices[0].BusID != "5-1" || cfg.Devices[1].BusID != "5-2" {
+		t.Errorf("Saved BusIDs = %q,%q; want 5-1,5-2", cfg.Devices[0].BusID, cfg.Devices[1].BusID)
 	}
 }

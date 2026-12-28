@@ -151,10 +151,21 @@ func TestUSBScannerDerivesBusIDFromLsusbLine(t *testing.T) {
 	}
 }
 
-func TestValidateUSBDevicesRejectsDuplicateSelection(t *testing.T) {
+func TestValidateUSBDevicesAllowsDistinctBusIDsWithSameVendorProduct(t *testing.T) {
 	devices := []domain.USBPassthroughDevice{
-		{Vendor: "046d", Product: "c52b", Name: "Unifying Receiver", BusID: "1-1"},
-		{Vendor: "046d", Product: "c52b", Name: "Unifying Receiver", BusID: "1-2"},
+		{Vendor: "046d", Product: "c52b", Name: "Dongle A", BusID: "5-1"},
+		{Vendor: "046d", Product: "c52b", Name: "Dongle B", BusID: "5-2"},
+	}
+	_, errs := ValidateUSBDevices(devices)
+	if len(errs) != 0 {
+		t.Errorf("Expected no errors for distinct BusIDs, got %v", errs)
+	}
+}
+
+func TestValidateUSBDevicesRejectsDuplicateVendorProductWithoutBusID(t *testing.T) {
+	devices := []domain.USBPassthroughDevice{
+		{Vendor: "046d", Product: "c52b", Name: "Dongle A"},
+		{Vendor: "046d", Product: "c52b", Name: "Dongle B"},
 	}
 	_, errs := ValidateUSBDevices(devices)
 	var found bool

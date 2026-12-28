@@ -2501,3 +2501,68 @@ func TestStartAfterDoneReturnsError(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestBuildQEMUArgsDistinguishesIdenticalUSBDevices(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := NewVMRunner(&domain.VM{ID: "1", Name: "test-vm"}, &config.Config{DataFolder: dir}, RunConfig{
+		USBPassthroughConfig: domain.USBPassthroughConfig{
+			Devices: []domain.USBPassthroughDevice{
+				{Vendor: "046d", Product: "c52b", Name: "Dongle A", BusID: "1-1"},
+				{Vendor: "046d", Product: "c52b", Name: "Dongle B", BusID: "1-6"},
+			},
+		},
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	if !containsString(argStr, "usb-host,vendorid=0x046d,productid=0xc52b,hostport=1.1") {
+		t.Errorf("Expected hostport=1.1 usb-host arg, got %q", argStr)
+	}
+	if !containsString(argStr, "usb-host,vendorid=0x046d,productid=0xc52b,hostport=1.6") {
+		t.Errorf("Expected hostport=1.6 usb-host arg, got %q", argStr)
+	}
+}
+
+func TestBuildQEMUArgsUSBDeviceWithoutBusID(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_CODE.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vmDir, "OVMF_VARS.fd"), []byte("fake"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner := NewVMRunner(&domain.VM{ID: "1", Name: "test-vm"}, &config.Config{DataFolder: dir}, RunConfig{
+		USBPassthroughConfig: domain.USBPassthroughConfig{
+			Devices: []domain.USBPassthroughDevice{
+				{Vendor: "046d", Product: "c52b", Name: "Dongle"},
+			},
+		},
+	}, false)
+
+	args := runner.buildQEMUArgs(vmDir)
+	argStr := string(joinArgs(args))
+
+	if !containsString(argStr, "usb-host,vendorid=0x046d,productid=0xc52b") {
+		t.Errorf("Expected vendor/product usb-host arg, got %q", argStr)
+	}
+	if containsString(argStr, "host=") {
+		t.Errorf("Expected no host= for empty BusID, got %q", argStr)
+	}
+}

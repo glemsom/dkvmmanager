@@ -418,6 +418,12 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 	for _, dev := range r.runCfg.USBPassthroughConfig.Devices {
 		args = append(args, "-device", "qemu-xhci")
 		devArgs := fmt.Sprintf("usb-host,vendorid=0x%s,productid=0x%s", dev.Vendor, dev.Product)
+		// QEMU has no "host" property; hostport matches the physical port path
+		// (sysfs "1-6" == libusb dotted form "1.6"), which pins a specific
+		// device so identical dongles can coexist.
+		if dev.BusID != "" {
+			devArgs += fmt.Sprintf(",hostport=%s", strings.ReplaceAll(dev.BusID, "-", "."))
+		}
 		args = append(args, "-device", devArgs)
 	}
 

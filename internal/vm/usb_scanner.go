@@ -133,7 +133,8 @@ func (s *USBScanner) findBusDeviceID(vendor, product string, bus, device int) st
 
 // ValidateUSBDevices checks that the given devices exist on the host.
 // Returns a list of warnings (non-fatal) and errors (fatal).
-type vendorProduct struct {
+type deviceKey struct {
+	busID   string
 	vendor  string
 	product string
 }
@@ -144,13 +145,16 @@ func ValidateUSBDevices(devices []domain.USBPassthroughDevice) (warnings []strin
 		return
 	}
 
-	seen := make(map[vendorProduct]int)
+	seen := make(map[deviceKey]int)
 	for _, dev := range devices {
-		vp := vendorProduct{dev.Vendor, dev.Product}
-		seen[vp]++
-		if seen[vp] == 2 {
+		key := deviceKey{dev.BusID, dev.Vendor, dev.Product}
+		if dev.BusID != "" {
+			key.vendor, key.product = "", ""
+		}
+		seen[key]++
+		if seen[key] == 2 {
 			errors = append(errors, fmt.Sprintf(
-				"Duplicate USB device selection %s:%s [%s]: identical devices cannot be told apart; select only one",
+				"Duplicate USB device selection %s:%s [%s]: the same device is listed twice; keep one entry",
 				dev.Vendor, dev.Product, dev.Name))
 		}
 	}
@@ -165,14 +169,19 @@ func ValidateUSBDevices(devices []domain.USBPassthroughDevice) (warnings []strin
 		return
 	}
 
-	// Build lookup by vendor:product
-	deviceMap := make(map[vendorProduct]bool)
+	byBusID := make(map[string]bool)
+	byVendorProduct := make(map[deviceKey]bool)
 	for _, d := range allDevices {
-		deviceMap[vendorProduct{d.Vendor, d.Product}] = true
+		byBusID[d.ID] = true
+		byVendorProduct[deviceKey{vendor: d.Vendor, product: d.Product}] = true
 	}
 
 	for _, dev := range devices {
-		if !deviceMap[vendorProduct{dev.Vendor, dev.Product}] {
+		found := byVendorProduct[deviceKey{vendor: dev.Vendor, product: dev.Product}]
+		if dev.BusID != "" {
+			found = byBusID[dev.BusID]
+		}
+		if !found {
 			errors = append(errors, fmt.Sprintf(
 				"USB device %s [%s:%s] not found on host", dev.Name, dev.Vendor, dev.Product))
 		}

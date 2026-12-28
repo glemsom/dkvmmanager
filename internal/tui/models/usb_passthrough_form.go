@@ -13,8 +13,12 @@ import (
 	"github.com/glemsom/dkvmmanager/internal/vm"
 )
 
-// deviceKey returns a unique key for a USB device based on vendor:product
-func usbDeviceKey(vendor, product string) string {
+// usbDeviceKey returns a unique key for a USB device, preferring its sysfs
+// BusID so identical dongles stay distinct.
+func usbDeviceKey(vendor, product, busID string) string {
+	if busID != "" {
+		return busID
+	}
 	return vendor + ":" + product
 }
 
@@ -25,7 +29,7 @@ type USBPassthroughFormModel struct {
 	hostDiscovery vm.HostDiscovery
 	devices       []domain.USBDevice          // All scanned devices
 	config    domain.USBPassthroughConfig // Current config (selected devices)
-	selected  map[string]bool             // Quick lookup: vendor:product -> selected
+	selected  map[string]bool             // Quick lookup: usbDeviceKey -> selected
 
 	// Focus state
 	positions  []form.FocusPos
@@ -62,7 +66,7 @@ func NewUSBPassthroughFormModel(repo *vm.Repository, hostDiscovery vm.HostDiscov
 	// Build lookup map
 	selected := make(map[string]bool)
 	for _, dev := range cfg.Devices {
-		selected[usbDeviceKey(dev.Vendor, dev.Product)] = true
+		selected[usbDeviceKey(dev.Vendor, dev.Product, dev.BusID)] = true
 	}
 
 	m := &USBPassthroughFormModel{
@@ -79,10 +83,10 @@ func NewUSBPassthroughFormModel(repo *vm.Repository, hostDiscovery vm.HostDiscov
 	return m, nil
 }
 
-// getDeviceByID finds a device by vendor:product key
+// getDeviceByID finds a device by its usbDeviceKey
 func (m *USBPassthroughFormModel) getDeviceByID(id string) *domain.USBDevice {
 	for i := range m.devices {
-		if usbDeviceKey(m.devices[i].Vendor, m.devices[i].Product) == id {
+		if usbDeviceKey(m.devices[i].Vendor, m.devices[i].Product, m.devices[i].ID) == id {
 			return &m.devices[i]
 		}
 	}

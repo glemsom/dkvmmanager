@@ -15,7 +15,7 @@ func (m *USBPassthroughFormModel) BuildPositions() []form.FocusPos {
 		positions = append(positions, form.FocusPos{
 			Kind:  form.FocusToggle,
 			Label: dev.Name,
-			Key:   usbDeviceKey(dev.Vendor, dev.Product),
+			Key:   usbDeviceKey(dev.Vendor, dev.Product, dev.ID),
 		})
 	}
 
