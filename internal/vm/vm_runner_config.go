@@ -353,6 +353,7 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 	// Build mapping of base device (domain:bus:device) to root port index
 	// This ensures multifunction devices share the same root port
 	baseDeviceToPort := make(map[string]int) // "domain:bus:dev" -> port number
+	baseDeviceFuncs := make(map[string]int)  // "domain:bus:dev" -> function count
 	portCount := 0
 	for _, dev := range pciDevices {
 		// Extract base device (domain:bus:device) by removing function number
@@ -361,6 +362,7 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 			portCount++
 			baseDeviceToPort[baseDev] = portCount
 		}
+		baseDeviceFuncs[baseDev]++
 	}
 
 	// Create PCIe root ports for each unique base device
@@ -370,20 +372,12 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		args = append(args, "-device", portArgs)
 	}
 
-	for i, dev := range pciDevices {
+	for _, dev := range pciDevices {
 		baseDev := extractBaseDevice(dev.Address)
 		portNum := baseDeviceToPort[baseDev]
 		busName := fmt.Sprintf("root_port%d", portNum)
 		funcNum := extractFunctionNumber(dev.Address)
-
-		// Detect multifunction: check if this device shares same bus:device with prev OR next
-		isMultifunctionGroup := false
-		if i > 0 {
-			isMultifunctionGroup = isMultifunctionGroup || IsMultifunction(pciDevices[i-1].Address, dev.Address)
-		}
-		if i+1 < len(pciDevices) {
-			isMultifunctionGroup = isMultifunctionGroup || IsMultifunction(dev.Address, pciDevices[i+1].Address)
-		}
+		isMultifunctionGroup := baseDeviceFuncs[baseDev] >= 2
 
 		// Build device args
 		// - Primary function (func 0) in multifunction group: addr=00.0,multifunction=on
