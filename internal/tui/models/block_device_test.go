@@ -1,6 +1,7 @@
 package models
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -416,5 +417,41 @@ func TestBlockDeviceModelViewError(t *testing.T) {
 	viewContent := m.View().Content
 	if !strings.Contains(viewContent, "Error: permission denied") {
 		t.Error("View should contain error message when errorMsg is set")
+	}
+}
+
+func TestParseLSBlkOutputPathsFlag(t *testing.T) {
+	m := NewBlockDeviceModel()
+	output := `
+/dev/nvme0n1        1T disk  0
+├─/dev/nvme0n1p1    512M part 0
+├─/dev/nvme0n1p2    900G part 0
+└─/dev/nvme0n1p3    100G part 0
+/dev/sda            500G disk 1
+├─/dev/sda1          50G part 0
+└─/dev/sda2         450G part 0
+/dev/sr0             4G rom  0`
+
+	devices, err := m.parseLSBlkOutput(output)
+	if err != nil {
+		t.Fatalf("parseLSBlkOutput() error: %v", err)
+	}
+	if len(devices) != 7 {
+		t.Fatalf("Expected 7 devices (rom ignored), got %d", len(devices))
+	}
+	for _, dev := range devices {
+		if dev.Name != filepath.Base(dev.Name) {
+			t.Errorf("Name %q should be a bare leaf name", dev.Name)
+		}
+		if dev.Path != "/dev/"+dev.Name {
+			t.Errorf("Path %q expected %q", dev.Path, "/dev/"+dev.Name)
+		}
+	}
+	if devices[0].Name != "nvme0n1" || devices[0].Path != "/dev/nvme0n1" {
+		t.Errorf("Unexpected first device: %+v", devices[0])
+	}
+	last := devices[len(devices)-1]
+	if last.Name != "sda2" || last.Path != "/dev/sda2" {
+		t.Errorf("Unexpected last device: %+v", last)
 	}
 }

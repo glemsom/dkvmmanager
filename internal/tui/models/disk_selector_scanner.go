@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -55,7 +56,13 @@ func (m *BlockDeviceModel) parseLSBlkOutput(output string) ([]BlockDevice, error
 			continue
 		}
 
-		name := parts[0]
+		// lsblk -p prints absolute paths with tree connectors (e.g. "├─/dev/sda1");
+		// keep the absolute path for Path and the leaf for Name.
+		rawName := parts[0]
+		if i := strings.IndexByte(rawName, '/'); i > 0 {
+			rawName = rawName[i:]
+		}
+		name := filepath.Base(rawName)
 		size := parts[1]
 		devType := parts[2]
 
@@ -69,8 +76,13 @@ func (m *BlockDeviceModel) parseLSBlkOutput(output string) ([]BlockDevice, error
 			readOnly = true
 		}
 
+		path := rawName
+		if !strings.HasPrefix(path, "/") {
+			path = "/dev/" + name
+		}
+
 		devices = append(devices, BlockDevice{
-			Path:     "/dev/" + name,
+			Path:     path,
 			Name:     name,
 			Size:     size,
 			Type:     devType,
