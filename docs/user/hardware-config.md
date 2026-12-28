@@ -217,7 +217,8 @@ CPU Options
 
 == Advanced CPU Features ==
   [OFF] AMD topology extension
-  [OFF] Expose host L3 cache info
+  [OFF] Pass through host cache info (L1/L2/L3)
+  [OFF] Enable L3 cache feature
   [OFF] x2APIC mode (>255 vCPUs)
   [OFF] Expose all host features (no live migration)
   [OFF] Invariant TSC
@@ -265,7 +266,8 @@ Toggle-based features for Windows guests:
 | Field | Key | Description |
 |-------|-----|-------------|
 | AMD topology extension | `TopoExt` | `topoext=on` |
-| Expose host L3 cache info | `L3Cache` | `host-cache-info=on` |
+| Pass through host cache info | `HostCacheInfo` | `host-cache-info=on` (exposes host L1/L2/L3 cache topology) |
+| Enable L3 cache feature | `L3Cache` | `+l3-cache` (required for per-die L3 overrides) |
 | x2APIC mode (>255 vCPUs) | `X2APIC` | `x2apic=on` |
 | Expose all host features | `Migratable` | `migratable=no` (disables live migration) |
 | Invariant TSC | `InvTSC` | `invtsc=on` |
@@ -292,7 +294,7 @@ When host topology scan succeeds, additional text fields appear per die:
 - **Die N L3 cache size** — Override L3 cache size (e.g., `32M`, `96M`). Detected size shown when available.
 - **Die N L3 cache associativity** — Override associativity (e.g., `12`). Detected value shown when available.
 
-These override what QEMU reports to the guest. Only shown when `Expose host L3 cache info` (`L3Cache`) is ON.
+These override what QEMU reports to the guest. Only shown when `Enable L3 cache feature` (`L3Cache`) is ON. Combine with `Pass through host cache info` (`HostCacheInfo`) to pass through the host L1/L2/L3 cache topology while overriding L3 per die.
 
 ### Keybindings
 
@@ -312,6 +314,7 @@ See [Keybindings](keybindings.md) for the full reference.
 - Options stored in `models.CPUOptions` struct and saved to `cpu_options` config key
 - Text fields use reflection-based get/set via `getStringField()` / `setStringField()`
 - Per-die L3 cache fields mapped to `L3CacheSizeDie` (map[int]string) and `L3CacheAssocDie` (map[int]int)
+- `HostCacheInfo` emits `host-cache-info=on`; `L3Cache` emits `+l3-cache`
 - Field registry: `internal/tui/models/fields/cpu_options.go` → `CPUOptionsFields`
 
 > **Source**: `internal/tui/models/cpu_options_form_navigation.go` → `BuildPositions()`; `internal/tui/models/fields/cpu_options.go`.

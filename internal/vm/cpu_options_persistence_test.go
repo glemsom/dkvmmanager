@@ -125,6 +125,7 @@ func TestCPUOptionsRoundTrip(t *testing.T) {
 		HVIPI:                  true,
 		HVAVIC:                 true,
 		TopoExt:                true,
+		HostCacheInfo:          true,
 		L3Cache:                true,
 		X2APIC:                 true,
 		Migratable:             false,
@@ -153,6 +154,12 @@ func TestCPUOptionsRoundTrip(t *testing.T) {
 	}
 	if !loaded.HVRelaxed {
 		t.Errorf("HVRelaxed = false, want true")
+	}
+	if !loaded.HostCacheInfo {
+		t.Errorf("HostCacheInfo = false, want true")
+	}
+	if !loaded.L3Cache {
+		t.Errorf("L3Cache = false, want true")
 	}
 	if loaded.Migratable {
 		t.Errorf("Migratable = true, want false")

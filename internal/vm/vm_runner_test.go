@@ -1163,6 +1163,43 @@ func TestBuildCPUOptsStringWithForceCPUID(t *testing.T) {
 	}
 }
 
+func TestBuildCPUOptsStringWithHostCacheInfo(t *testing.T) {
+	runner := &VMRunner{
+		vm:     &domain.VM{Name: "test"},
+		runCfg: RunConfig{CPUOptions: domain.CPUOptions{
+			HostCacheInfo: true,
+		}},
+	}
+
+	result := runner.buildCPUOptsString()
+
+	if !containsString(result, "host-cache-info=on") {
+		t.Errorf("Expected host-cache-info=on flag, got: %s", result)
+	}
+	if containsString(result, "+l3-cache") {
+		t.Errorf("Did not expect +l3-cache flag when L3Cache is false, got: %s", result)
+	}
+}
+
+func TestBuildCPUOptsStringWithHostCacheInfoAndL3Cache(t *testing.T) {
+	runner := &VMRunner{
+		vm:     &domain.VM{Name: "test"},
+		runCfg: RunConfig{CPUOptions: domain.CPUOptions{
+			HostCacheInfo: true,
+			L3Cache:       true,
+		}},
+	}
+
+	result := runner.buildCPUOptsString()
+
+	if !containsString(result, "host-cache-info=on") {
+		t.Errorf("Expected host-cache-info=on flag, got: %s", result)
+	}
+	if !containsString(result, "+l3-cache") {
+		t.Errorf("Expected +l3-cache flag when L3Cache is true, got: %s", result)
+	}
+}
+
 func TestBuildCPUOptsStringWithL3CacheSizeDie(t *testing.T) {
 	runner := &VMRunner{
 		vm:     &domain.VM{Name: "test"},

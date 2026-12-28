@@ -39,6 +39,7 @@ func TestCPUOptionsFieldRegistry(t *testing.T) {
 		{"HVIPI", fields.FieldToggle},
 		{"HVAVIC", fields.FieldToggle},
 		{"TopoExt", fields.FieldToggle},
+		{"HostCacheInfo", fields.FieldToggle},
 		{"L3Cache", fields.FieldToggle},
 		{"X2APIC", fields.FieldToggle},
 		{"Migratable", fields.FieldToggle},
@@ -221,7 +222,7 @@ func TestCPUOptionsFormAllToggles(t *testing.T) {
 		"HideKVM", "HVFrequency", "HVRelaxed", "HVReset", "HVRuntime",
 		"HVStimer", "HVSyncIC", "HVTime", "HVVapic", "HVVPIndex",
 		"HVNoNonarchCoresharing", "HVTLBFlush", "HVTLBFlushExt", "HVIPI",
-		"HVAVIC", "TopoExt", "L3Cache", "X2APIC", "Migratable", "InvTSC",
+		"HVAVIC", "TopoExt", "HostCacheInfo", "L3Cache", "X2APIC", "Migratable", "InvTSC",
 		"RTCUTC", "CPUPM",
 	}
 
@@ -286,7 +287,7 @@ func TestCPUOptionsFieldLabels(t *testing.T) {
 		"HideKVM", "VendorID", "HVFrequency", "HVRelaxed", "HVReset",
 		"HVRuntime", "HVSpinlocks", "HVStimer", "HVSyncIC", "HVTime",
 		"HVVapic", "HVVPIndex", "HVNoNonarchCoresharing", "HVTLBFlush",
-		"HVTLBFlushExt", "HVIPI", "HVAVIC", "TopoExt", "L3Cache",
+		"HVTLBFlushExt", "HVIPI", "HVAVIC", "TopoExt", "HostCacheInfo", "L3Cache",
 		"X2APIC", "Migratable", "InvTSC", "RTCUTC", "CPUPM",
 	}
 
@@ -307,8 +308,8 @@ func TestCPUOptionsPositionsCount(t *testing.T) {
 	}
 	form.positions = form.BuildPositions()
 
-	// 23 toggles + 2 text fields + 1 save button + 4 section headers + 1 toggle for UseHostDMI = 31
-	expectedCount := 31
+	// 24 toggles + 2 text fields + 1 save button + 4 section headers + 1 toggle for UseHostDMI = 32
+	expectedCount := 32
 	if len(form.positions) != expectedCount {
 		t.Errorf("Expected %d positions, got %d", expectedCount, len(form.positions))
 	}

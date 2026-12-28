@@ -493,6 +493,9 @@ func (r *VMRunner) buildCPUOptsString() string {
 	if opts.TopoExt {
 		flags = append(flags, "+topoext")
 	}
+	if opts.HostCacheInfo {
+		flags = append(flags, "host-cache-info=on")
+	}
 	if opts.L3Cache {
 		flags = append(flags, "+l3-cache")
 	}

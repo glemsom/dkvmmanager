@@ -35,6 +35,7 @@ var CPUOptionsFields = []FieldMeta{
 	{Name: "HVIPI", Kind: FieldToggle},
 	{Name: "HVAVIC", Kind: FieldToggle},
 	{Name: "TopoExt", Kind: FieldToggle},
+	{Name: "HostCacheInfo", Kind: FieldToggle},
 	{Name: "L3Cache", Kind: FieldToggle},
 	{Name: "X2APIC", Kind: FieldToggle},
 	{Name: "Migratable", Kind: FieldToggle},

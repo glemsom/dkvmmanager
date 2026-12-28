@@ -231,7 +231,8 @@ Hypervisor CPU features and optimizations exposed to the guest.
 | `hv_ipi` | `bool` | `false` | Hyper-V IPI (hv_ipi) |
 | `hv_avic` | `bool` | `false` | Hyper-V virtual APIC (hv_avic) |
 | `topoext` | `bool` | `false` | Enable CPU topology extensions (topoext) |
-| `l3_cache` | `bool` | `false` | Expose L3 cache topology to guest |
+| `host_cache_info` | `bool` | `false` | Pass through host L1/L2/L3 cache topology (`host-cache-info=on`) |
+| `l3_cache` | `bool` | `false` | Enable L3 cache feature (`+l3-cache`) and per-die L3 overrides |
 | `l3_cache_size_die` | `map[int]string` | `{}` | L3 cache size per die (e.g., `0: "0x8000001D"`) |
 | `l3_cache_assoc_die` | `map[int]int` | `{}` | L3 cache associativity (ways) per die |
 | `x2apic` | `bool` | `false` | Enable x2APIC |

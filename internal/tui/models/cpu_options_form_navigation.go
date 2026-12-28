@@ -110,7 +110,11 @@ func (m *CPUOptionsFormModel) BuildPositions() []form.FocusPos {
 		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "TopoExt"},
 	})
 	positions = append(positions, form.FocusPos{
-		Kind: form.FocusToggle, Label: "Expose host L3 cache info", Key: "L3Cache",
+		Kind: form.FocusToggle, Label: "Pass through host cache info (L1/L2/L3)", Key: "HostCacheInfo",
+		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "HostCacheInfo"},
+	})
+	positions = append(positions, form.FocusPos{
+		Kind: form.FocusToggle, Label: "Enable L3 cache feature", Key: "L3Cache",
 		Data: cpuOptFocusData{kind: int(form.FocusToggle), fieldName: "L3Cache"},
 	})
 

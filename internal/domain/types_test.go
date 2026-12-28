@@ -187,6 +187,7 @@ func TestCPUOptionsFields(t *testing.T) {
 		HVIPI:                  true,
 		HVAVIC:                 true,
 		TopoExt:                true,
+		HostCacheInfo:          true,
 		L3Cache:                true,
 		X2APIC:                 true,
 		Migratable:             false,
@@ -246,6 +247,9 @@ func TestCPUOptionsFields(t *testing.T) {
 	}
 	if !opts.TopoExt {
 		t.Errorf("CPUOptions.TopoExt = %v, want true", opts.TopoExt)
+	}
+	if !opts.HostCacheInfo {
+		t.Errorf("CPUOptions.HostCacheInfo = %v, want true", opts.HostCacheInfo)
 	}
 	if !opts.L3Cache {
 		t.Errorf("CPUOptions.L3Cache = %v, want true", opts.L3Cache)
