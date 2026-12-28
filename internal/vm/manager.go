@@ -142,10 +142,15 @@ func (m *Manager) SaveVM(vm *domain.VM) error {
 	return m.repository.SaveVM(vm)
 }
 
-// DeleteVM deletes a VM by ID (metadata only)
+// DeleteVM deletes a VM and its data directory by ID
 func (m *Manager) DeleteVM(id string) error {
-	// Delete from repository (metadata only)
-	return m.repository.DeleteVM(id)
+	if err := m.repository.DeleteVM(id); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(m.GetVMDataPathByID(id)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // GetVMDataPath returns the data folder path for a VM by numeric ID

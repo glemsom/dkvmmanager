@@ -195,6 +195,58 @@ func TestCreateVMMultiple(t *testing.T) {
 	}
 }
 
+func TestDeleteVMRemovesDataDirectory(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	cfg := &config.Config{
+		DataFolder:    tmpDir,
+		VMsConfigFile: filepath.Join(tmpDir, "dkvmmanager", "vms.yaml"),
+	}
+
+	mgr, err := NewManager(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	vm, err := mgr.CreateVM("first-tenant")
+	if err != nil {
+		t.Fatalf("CreateVM() returned error: %v", err)
+	}
+
+	vmDir := filepath.Join(tmpDir, "vms", vm.ID)
+	sentinels := []string{
+		filepath.Join(vmDir, "qemu.log"),
+		filepath.Join(vmDir, "slic.dat"),
+		filepath.Join(vmDir, "tpm", "state.tpm"),
+	}
+	for _, f := range sentinels {
+		if err := os.MkdirAll(filepath.Dir(f), 0755); err != nil {
+			t.Fatalf("Failed to create directory for %s: %v", f, err)
+		}
+		if err := os.WriteFile(f, []byte("sentinel"), 0644); err != nil {
+			t.Fatalf("Failed to write %s: %v", f, err)
+		}
+	}
+
+	if err := mgr.DeleteVM(vm.ID); err != nil {
+		t.Fatalf("DeleteVM() returned error: %v", err)
+	}
+
+	reused, err := mgr.CreateVM("second-tenant")
+	if err != nil {
+		t.Fatalf("CreateVM() returned error: %v", err)
+	}
+	if reused.ID != vm.ID {
+		t.Fatalf("Expected reused ID %s, got %s", vm.ID, reused.ID)
+	}
+
+	for _, f := range sentinels {
+		if _, err := os.Stat(f); !os.IsNotExist(err) {
+			t.Errorf("Sentinel %s still exists after delete+recreate (err=%v)", f, err)
+		}
+	}
+}
+
 func TestDeleteVM(t *testing.T) {
 	tmpDir := t.TempDir()
 
@@ -227,58 +279,6 @@ func TestDeleteVM(t *testing.T) {
 	}
 	if len(vms) != 0 {
 		t.Errorf("Expected 0 VMs after deletion, got %d", len(vms))
-	}
-}
-
-func TestDeleteVMPreservesDataDirectory(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	cfg := &config.Config{
-		DataFolder:    tmpDir,
-		VMsConfigFile: filepath.Join(tmpDir, "dkvmmanager", "vms.yaml"),
-	}
-
-	mgr, err := NewManager(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Create a VM first
-	vm, err := mgr.CreateVM("to-delete")
-	if err != nil {
-		t.Fatalf("CreateVM() returned error: %v", err)
-	}
-
-	// Create a test file in the VM directory to verify it's preserved
-	vmDir := filepath.Join(tmpDir, "vms", vm.ID)
-	testFile := filepath.Join(vmDir, "test-disk.qcow2")
-	if err := os.WriteFile(testFile, []byte("test data"), 0644); err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	// Delete the VM
-	err = mgr.DeleteVM(vm.ID)
-	if err != nil {
-		t.Errorf("DeleteVM() returned error: %v", err)
-	}
-
-	// Verify the VM is no longer in the list
-	vms, err := mgr.ListVMs()
-	if err != nil {
-		t.Errorf("ListVMs() returned error: %v", err)
-	}
-	if len(vms) != 0 {
-		t.Errorf("Expected 0 VMs after deletion, got %d", len(vms))
-	}
-
-	// Verify the VM directory still exists
-	if _, err := os.Stat(vmDir); os.IsNotExist(err) {
-		t.Error("VM directory was deleted (should be preserved)")
-	}
-
-	// Verify the test file still exists
-	if _, err := os.Stat(testFile); os.IsNotExist(err) {
-		t.Error("Test file in VM directory was deleted (should be preserved)")
 	}
 }
 
