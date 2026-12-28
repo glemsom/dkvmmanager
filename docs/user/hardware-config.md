@@ -171,6 +171,7 @@ A `.bak` backup is created before writing. The filesystem must be writable (remo
 - Guest die and sibling topology are derived from the host die/core layout
 - Die mapping and sibling alignment checks are displayed inline
 - Results are saved to `vcpu_pinning` config key
+- Before a VM starts, host RCU housekeeping kthreads (`rcuop/*`, `rcuog/*`, and global `rcu_*` workers) are pinned to the housekeeping CPUs (the complement of the pinned vCPU CPUs), complementing `rcu_nocbs=` and keeping RCU work off guest CPUs
 
 > **Source**: `internal/vm/cpu_scanner.go` → `ComputePinningFromTopology()`.
 

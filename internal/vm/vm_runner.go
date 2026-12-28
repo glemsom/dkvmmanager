@@ -977,6 +977,16 @@ func (r *VMRunner) Start() error {
 		return err
 	}
 
+	// Pin host RCU housekeeping kthreads to the CPUs reserved for the host
+	// before the VM starts. This is best-effort and must not block VM start.
+	if pinned, failed, err := r.ApplyHousekeepingPinning(); err != nil {
+		trySendOrDrop(r.logChan, fmt.Sprintf("[housekeeping] WARNING: %v", err))
+	} else if failed > 0 {
+		trySendOrDrop(r.logChan, fmt.Sprintf(
+			"[housekeeping] WARNING: pinned %d RCU kthreads to housekeeping CPUs, %d failed",
+			pinned, failed))
+	}
+
 	// Execute start script (blocking - must complete before QEMU starts
 	// so that PCI devices are bound to vfio-pci and /dev/vfio/* are available)
 	// Note: Script output is captured and sent to logChan for the UI
