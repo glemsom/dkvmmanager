@@ -451,6 +451,10 @@ func (m *VMRunningModel) calculateInfoHeight() int {
 		if len(m.runner.USBPassthroughDevices()) > 0 {
 			height += 1 + len(m.runner.USBPassthroughDevices())
 		}
+
+		if m.vm.TPMEnabled {
+			height++
+		}
 	}
 
 	return height

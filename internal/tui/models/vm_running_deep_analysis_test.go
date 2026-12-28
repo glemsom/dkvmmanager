@@ -17,17 +17,22 @@ func TestBug_InfoHeightMatchesRendered(t *testing.T) {
 	tests := []struct {
 		name    string
 		metrics vm.Metrics
+		tpm     bool
 	}{
-		{"empty", vm.Metrics{Status: "running"}},
-		{"with vcpus", vm.Metrics{Status: "running", VCPUs: []vm.VCPUStat{{ThreadID: 1, CPUTimeNs: 5000}}}},
-		{"with host metrics", vm.Metrics{Status: "running", HostRSSBytes: 1024, HostCPUJiffies: 100}},
-		{"with balloon", vm.Metrics{Status: "running", BalloonBytes: 1024 * 1024 * 1024}},
-		{"with block devices", vm.Metrics{Status: "running", BlockDevices: []vm.BlockStat{{Device: "drive0"}}}},
+		{"empty", vm.Metrics{Status: "running"}, false},
+		{"with vcpus", vm.Metrics{Status: "running", VCPUs: []vm.VCPUStat{{ThreadID: 1, CPUTimeNs: 5000}}}, false},
+		{"with host metrics", vm.Metrics{Status: "running", HostRSSBytes: 1024, HostCPUJiffies: 100}, false},
+		{"with balloon", vm.Metrics{Status: "running", BalloonBytes: 1024 * 1024 * 1024}, false},
+		{"with block devices", vm.Metrics{Status: "running", BlockDevices: []vm.BlockStat{{Device: "drive0"}}}, false},
+		{"with tpm", vm.Metrics{Status: "running"}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			runnerVM := &domain.VM{Name: "test-vm", ID: "1", TPMEnabled: tt.tpm}
+			runner := vm.NewVMRunner(runnerVM, nil, vm.RunConfig{}, false)
 			m := &VMRunningModel{
-				vm:          &domain.VM{Name: "test-vm", ID: "1"},
+				vm:          runnerVM,
+				runner:      runner,
 				maxLogLines: 500,
 				vp:          viewport.New(viewport.WithWidth(80), viewport.WithHeight(24)),
 				ready:       true,
