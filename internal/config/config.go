@@ -92,6 +92,9 @@ func Load() *Config {
 	cfg.BIOSCode = expandPath(cfg.BIOSCode)
 	cfg.BIOSVars = expandPath(cfg.BIOSVars)
 	cfg.LogFile = expandPath(cfg.LogFile)
+	cfg.QEMUPath = expandPath(cfg.QEMUPath)
+	cfg.TPMBinary = expandPath(cfg.TPMBinary)
+	cfg.GrubConfigPath = expandPath(cfg.GrubConfigPath)
 
 	return cfg
 }

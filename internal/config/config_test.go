@@ -186,3 +186,34 @@ func TestConcurrentLoad(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestLoadExpandsTildeInExecutableAndGrubPaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	cfgFile := filepath.Join(home, ".dkvmmanager.yaml")
+	if err := os.WriteFile(cfgFile, []byte(
+		"qemu_path: \"~/bin/qemu\"\n"+
+			"tpm_binary: \"~/bin/swtpm\"\n"+
+			"grub_config_path: \"~/grub.cfg\"\n"), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg := Load()
+
+	tests := []struct {
+		name     string
+		got      string
+		expected string
+	}{
+		{"QEMUPath", cfg.QEMUPath, filepath.Join(home, "bin/qemu")},
+		{"TPMBinary", cfg.TPMBinary, filepath.Join(home, "bin/swtpm")},
+		{"GrubConfigPath", cfg.GrubConfigPath, filepath.Join(home, "grub.cfg")},
+	}
+
+	for _, tt := range tests {
+		if tt.got != tt.expected {
+			t.Errorf("Load() %s = %q, want %q", tt.name, tt.got, tt.expected)
+		}
+	}
+}
