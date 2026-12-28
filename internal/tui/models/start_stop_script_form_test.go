@@ -531,3 +531,106 @@ func TestStartStopScriptViewShowsFileBrowserWhenActive(t *testing.T) {
 		t.Error("Expected file browser to show path")
 	}
 }
+
+// TestStartStopScriptFormTypeIntoEmptyStartPath verifies typing into an empty
+// start path field stores exactly the typed text (not the default placeholder).
+func TestStartStopScriptFormTypeIntoEmptyStartPath(t *testing.T) {
+	vmManager := createTestVMManagerForScript(t)
+	fm, err := NewStartStopScriptFormModel(vmManager.Repository())
+	if err != nil {
+		t.Fatalf("Failed to create form: %v", err)
+	}
+
+	sf := form.NewScrollableForm(fm)
+	sf.SetSize(80, 24)
+	sf.SetFocusIndex(1) // start_path
+
+	for _, ch := range "abc" {
+		res, _ := sf.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
+		sf = res.(*form.ScrollableForm)
+	}
+
+	if fm.config.StartScript != "abc" {
+		t.Errorf("Expected StartScript 'abc', got %q", fm.config.StartScript)
+	}
+}
+
+// TestStartStopScriptFormTypeIntoEmptyStopPath verifies typing into an empty
+// stop path field stores exactly the typed text (not the default placeholder).
+func TestStartStopScriptFormTypeIntoEmptyStopPath(t *testing.T) {
+	vmManager := createTestVMManagerForScript(t)
+	fm, err := NewStartStopScriptFormModel(vmManager.Repository())
+	if err != nil {
+		t.Fatalf("Failed to create form: %v", err)
+	}
+
+	sf := form.NewScrollableForm(fm)
+	sf.SetSize(80, 24)
+	sf.SetFocusIndex(3) // stop_path
+
+	for _, ch := range "xyz" {
+		res, _ := sf.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
+		sf = res.(*form.ScrollableForm)
+	}
+
+	if fm.config.StopScript != "xyz" {
+		t.Errorf("Expected StopScript 'xyz', got %q", fm.config.StopScript)
+	}
+}
+
+// TestStartStopScriptFormBackspaceDeleteEmptyField verifies backspace and
+// delete are no-ops on an empty field, and edit operations behave sanely.
+func TestStartStopScriptFormBackspaceDeleteEmptyField(t *testing.T) {
+	vmManager := createTestVMManagerForScript(t)
+	fm, err := NewStartStopScriptFormModel(vmManager.Repository())
+	if err != nil {
+		t.Fatalf("Failed to create form: %v", err)
+	}
+
+	sf := form.NewScrollableForm(fm)
+	sf.SetSize(80, 24)
+	sf.SetFocusIndex(1) // start_path
+
+	// Backspace/delete on empty field are no-ops
+	res, _ := sf.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	sf = res.(*form.ScrollableForm)
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	sf = res.(*form.ScrollableForm)
+	if fm.config.StartScript != "" {
+		t.Errorf("Expected empty StartScript preserved, got %q", fm.config.StartScript)
+	}
+
+	// Type, then backspace and delete behave sanely
+	for _, ch := range "ab" {
+		res, _ = sf.Update(tea.KeyPressMsg{Code: ch, Text: string(ch)})
+		sf = res.(*form.ScrollableForm)
+	}
+	if fm.config.StartScript != "ab" {
+		t.Fatalf("Expected StartScript 'ab', got %q", fm.config.StartScript)
+	}
+
+	// Backspace removes last char
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	sf = res.(*form.ScrollableForm)
+	if fm.config.StartScript != "a" {
+		t.Errorf("Expected StartScript 'a' after backspace, got %q", fm.config.StartScript)
+	}
+
+	// Delete at end is a no-op
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	sf = res.(*form.ScrollableForm)
+	if fm.config.StartScript != "a" {
+		t.Errorf("Expected StartScript 'a' after delete at end, got %q", fm.config.StartScript)
+	}
+
+	// Backspace clears field; further backspace/delete stay no-ops
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	sf = res.(*form.ScrollableForm)
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	sf = res.(*form.ScrollableForm)
+	res, _ = sf.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	sf = res.(*form.ScrollableForm)
+	if fm.config.StartScript != "" {
+		t.Errorf("Expected empty StartScript, got %q", fm.config.StartScript)
+	}
+}

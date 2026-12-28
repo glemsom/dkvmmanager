@@ -157,17 +157,11 @@ func (m *StartStopScriptFormModel) HandleChar(pos form.FocusPos, ch string) {
 		return
 	}
 
-	val := m.getScriptPath(pos.Key)
+	val := m.getRawScriptPath(pos.Key)
 	cur := m.effectiveCursor(pos.Key, val)
 	newVal := val[:cur] + ch + val[cur:]
 
-	switch pos.Key {
-	case "start_path":
-		m.config.StartScript = newVal
-	case "stop_path":
-		m.config.StopScript = newVal
-	}
-
+	m.setRawScriptPath(pos.Key, newVal)
 	m.setCursorOffset(pos.Key, cur+1)
 }
 
@@ -177,16 +171,10 @@ func (m *StartStopScriptFormModel) HandleBackspace(pos form.FocusPos) {
 		return
 	}
 
-	val := m.getScriptPath(pos.Key)
+	val := m.getRawScriptPath(pos.Key)
 	cur := m.effectiveCursor(pos.Key, val)
 	if cur > 0 {
-		newVal := val[:cur-1] + val[cur:]
-		switch pos.Key {
-		case "start_path":
-			m.config.StartScript = newVal
-		case "stop_path":
-			m.config.StopScript = newVal
-		}
+		m.setRawScriptPath(pos.Key, val[:cur-1]+val[cur:])
 		m.setCursorOffset(pos.Key, cur-1)
 	}
 }
@@ -197,16 +185,10 @@ func (m *StartStopScriptFormModel) HandleDelete(pos form.FocusPos) {
 		return
 	}
 
-	val := m.getScriptPath(pos.Key)
+	val := m.getRawScriptPath(pos.Key)
 	cur := m.effectiveCursor(pos.Key, val)
 	if cur < len(val) {
-		newVal := val[:cur] + val[cur+1:]
-		switch pos.Key {
-		case "start_path":
-			m.config.StartScript = newVal
-		case "stop_path":
-			m.config.StopScript = newVal
-		}
+		m.setRawScriptPath(pos.Key, val[:cur]+val[cur+1:])
 		m.setCursorOffset(pos.Key, cur)
 	}
 }
@@ -250,6 +232,27 @@ func (m *StartStopScriptFormModel) getScriptPath(key string) string {
 		return m.config.StopScript
 	}
 	return ""
+}
+
+// getRawScriptPath returns the stored (unsubstituted) script path for a key.
+func (m *StartStopScriptFormModel) getRawScriptPath(key string) string {
+	switch key {
+	case "start_path":
+		return m.config.StartScript
+	case "stop_path":
+		return m.config.StopScript
+	}
+	return ""
+}
+
+// setRawScriptPath stores the given value into the field for a key.
+func (m *StartStopScriptFormModel) setRawScriptPath(key, val string) {
+	switch key {
+	case "start_path":
+		m.config.StartScript = val
+	case "stop_path":
+		m.config.StopScript = val
+	}
 }
 
 // cursorOffset returns the cursor offset for the given position key
