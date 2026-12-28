@@ -179,3 +179,53 @@ func TestNewAutoConfig(t *testing.T) {
 		t.Errorf("MemMB (%d) exceeds expected max (%d) after reserving %d MB", cfg.MemMB, expectedMax, ReservedOSMemoryMB)
 	}
 }
+
+func TestAutoConfigForTotalMBCustomReservation(t *testing.T) {
+	cfg, err := AutoConfigForTotalMB(16384, 2048)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.MemMB != 14336 {
+		t.Errorf("MemMB = %d, want 14336 (16384 - 2048)", cfg.MemMB)
+	}
+	if cfg.PageSize != HugepageSize2MB {
+		t.Errorf("PageSize = %d, want %d", cfg.PageSize, HugepageSize2MB)
+	}
+}
+
+func TestAutoConfigForTotalMBAlignment(t *testing.T) {
+	cfg, err := AutoConfigForTotalMB(10239, 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.MemMB != 10238 {
+		t.Errorf("MemMB = %d, want 10238 (aligned down to 2MB boundary)", cfg.MemMB)
+	}
+}
+
+func TestAutoConfigForTotalMBReservationTooLarge(t *testing.T) {
+	if _, err := AutoConfigForTotalMB(4096, 4096); err == nil {
+		t.Error("expected error when reservation >= total, got nil")
+	}
+	if _, err := AutoConfigForTotalMB(4096, 8192); err == nil {
+		t.Error("expected error when reservation > total, got nil")
+	}
+}
+
+func TestNewAutoConfigDelegatesToAutoConfigForTotalMB(t *testing.T) {
+	totalMB, err := GetTotalSystemMemoryMB()
+	if err != nil {
+		t.Skip("Cannot read /proc/meminfo: ", err)
+	}
+	got, err := NewAutoConfig()
+	if err != nil {
+		t.Fatalf("NewAutoConfig failed: %v", err)
+	}
+	want, err := AutoConfigForTotalMB(totalMB, ReservedOSMemoryMB)
+	if err != nil {
+		t.Fatalf("AutoConfigForTotalMB failed: %v", err)
+	}
+	if *got != *want {
+		t.Errorf("NewAutoConfig = %+v, want %+v", got, want)
+	}
+}

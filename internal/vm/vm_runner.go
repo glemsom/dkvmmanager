@@ -949,7 +949,15 @@ func (r *VMRunner) Start() error {
 	}
 
 	// Check hugepages availability for VM memory
-	hugepagesCfg, err := hugepages.NewAutoConfig()
+	totalMB, err := hugepages.GetTotalSystemMemoryMB()
+	if err != nil {
+		return fmt.Errorf("failed to get total system memory: %w", err)
+	}
+	reservedMB := int64(hugepages.ReservedOSMemoryMB)
+	if r.cfg.ReservedMemMB > 0 {
+		reservedMB = int64(r.cfg.ReservedMemMB)
+	}
+	hugepagesCfg, err := hugepages.AutoConfigForTotalMB(totalMB, reservedMB)
 	if err != nil {
 		return fmt.Errorf("failed to configure VM memory: %w", err)
 	}

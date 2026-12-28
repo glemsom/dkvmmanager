@@ -68,23 +68,25 @@ func GetTotalSystemMemoryMB() (int64, error) {
 	return 0, errors.New("MemTotal not found in /proc/meminfo")
 }
 
-// NewAutoConfig creates a config with automatically detected memory.
-// It reads total system memory from /proc/meminfo, subtracts ReservedOSMemoryMB (4GB),
-// and aligns the result down to the nearest 2MB boundary.
+// NewAutoConfig creates a config with automatically detected memory,
+// reserving ReservedOSMemoryMB for the host OS.
 func NewAutoConfig() (*Config, error) {
 	totalMB, err := GetTotalSystemMemoryMB()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get total system memory: %w", err)
 	}
+	return AutoConfigForTotalMB(totalMB, ReservedOSMemoryMB)
+}
 
-	// Reserve 4GB for OS
-	availableMB := totalMB - ReservedOSMemoryMB
+// AutoConfigForTotalMB subtracts reservedMB from totalMB and aligns the
+// result down to a 2MB hugepage boundary.
+func AutoConfigForTotalMB(totalMB, reservedMB int64) (*Config, error) {
+	availableMB := totalMB - reservedMB
 	if availableMB <= 0 {
-		return nil, fmt.Errorf("insufficient memory after reserving %d MB for OS (total: %d MB)", ReservedOSMemoryMB, totalMB)
+		return nil, fmt.Errorf("insufficient memory after reserving %d MB for OS (total: %d MB)", reservedMB, totalMB)
 	}
 
 	// Align down to 2MB boundary (hugepage size)
-	// Since hugepages are 2MB, ensure memory size is a multiple of 2MB
 	alignedMB := (availableMB / 2) * 2
 
 	// Ensure at least 1 hugepage (2MB) is available
