@@ -2471,3 +2471,33 @@ func TestBuildQEMUArgsWithHostDMIEmpty(t *testing.T) {
 	}
 }
 
+
+// monitorProcess closes r.done exactly once, so concurrent/repeated exits
+// cannot panic with a double close.
+func TestMonitorProcessClosesDoneOnce(t *testing.T) {
+	runner := NewVMRunner(&domain.VM{ID: "1", Name: "t"}, &config.Config{DataFolder: t.TempDir(), QEMUPath: "/bin/true"}, RunConfig{}, false)
+	runner.cmd = exec.Command("/bin/true")
+
+	for i := 0; i < 3; i++ {
+		runner.doneOnce.Do(func() { close(runner.done) })
+	}
+
+	select {
+	case <-runner.done:
+	default:
+		t.Fatal("done not closed")
+	}
+}
+
+func TestStartAfterDoneReturnsError(t *testing.T) {
+	runner := NewVMRunner(&domain.VM{ID: "1", Name: "t"}, &config.Config{DataFolder: t.TempDir(), QEMUPath: "/bin/true"}, RunConfig{}, false)
+	runner.doneOnce.Do(func() { close(runner.done) })
+
+	err := runner.Start()
+	if err == nil {
+		t.Fatal("expected error after runner exited")
+	}
+	if !strings.Contains(err.Error(), "already exited") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}

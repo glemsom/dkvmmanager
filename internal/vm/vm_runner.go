@@ -33,6 +33,7 @@ type VMRunner struct {
 	socketPath   string
 	logChan      chan string
 	done         chan struct{}
+	doneOnce     sync.Once
 	mu           sync.Mutex
 	running      bool
 	exitErr      error
@@ -901,6 +902,11 @@ func (r *VMRunner) Start() error {
 		r.mu.Unlock()
 		return fmt.Errorf("VM %s is already running", r.vm.Name)
 	}
+	select {
+	case <-r.done:
+		return fmt.Errorf("VM runner for %s already exited; create a new runner", r.vm.Name)
+	default:
+	}
 	r.mu.Unlock()
 
 	// Start the persisted log flusher before anything writes to logChan
@@ -1221,7 +1227,7 @@ func (r *VMRunner) monitorProcess() {
 	// Close the persisted log (flushes buffered writer to disk)
 	r.closePersistLog()
 
-	close(r.done)
+	r.doneOnce.Do(func() { close(r.done) })
 
 	if r.dbgMode {
 		log.Printf("[DEBUG] QEMU process exited for VM %s: %v", r.vm.Name, err)
@@ -1282,6 +1288,12 @@ func (r *VMRunner) qmpWatchdog() {
 func (r *VMRunner) connectQMP() {
 	maxAttempts := 30
 	for i := 0; i < maxAttempts; i++ {
+		select {
+		case <-r.done:
+			return
+		default:
+		}
+
 		// Check if QEMU process is still alive before proceeding
 		r.mu.Lock()
 		running := r.running
