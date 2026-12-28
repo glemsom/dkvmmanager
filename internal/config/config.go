@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 
 	"github.com/spf13/viper"
+
+	"github.com/glemsom/dkvmmanager/internal/hugepages"
 )
 
 // Config holds the application configuration
@@ -44,7 +46,7 @@ func DefaultConfig() *Config {
 	return &Config{
 		DataFolder:    "/media/dkvmdata",
 		VMsConfigFile: "/media/dkvmdata/dkvmmanager/config.yaml",
-		ReservedMemMB: 4096,
+		ReservedMemMB: hugepages.ReservedOSMemoryMB,
 		BIOSCode:      "/usr/share/OVMF/OVMF_CODE.fd",
 		BIOSVars:      "/usr/share/OVMF/OVMF_VARS.fd",
 		NetworkBridge: "br0",
