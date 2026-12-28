@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/glemsom/dkvmmanager/internal/domain"
@@ -42,14 +43,7 @@ func (s *USBScanner) ScanDevices() ([]domain.USBDevice, error) {
 		return nil, fmt.Errorf("failed to run lsusb: %w", err)
 	}
 
-	devices := s.parseLsusbOutput(output)
-
-	// Enrich with sysfs bus device IDs
-	for i := range devices {
-		devices[i].ID = s.findBusDeviceID(devices[i].Vendor, devices[i].Product)
-	}
-
-	return devices, nil
+	return s.parseLsusbOutput(output), nil
 }
 
 // runLsusb executes lsusb and returns stdout
@@ -78,11 +72,14 @@ func (s *USBScanner) parseLsusbOutput(output string) []domain.USBDevice {
 			continue
 		}
 
+		bus, _ := strconv.Atoi(matches[1])
+		device, _ := strconv.Atoi(matches[2])
 		vendor := strings.ToLower(matches[3])
 		product := strings.ToLower(matches[4])
 		name := strings.TrimSpace(matches[5])
 
 		devices = append(devices, domain.USBDevice{
+			ID:      s.findBusDeviceID(vendor, product, bus, device),
 			Vendor:  vendor,
 			Product: product,
 			Name:    name,
@@ -92,20 +89,18 @@ func (s *USBScanner) parseLsusbOutput(output string) []domain.USBDevice {
 	return devices
 }
 
-// findBusDeviceID looks up the sysfs bus device ID for a given vendor:product
-// by scanning /sys/bus/usb/devices/*/idVendor and idProduct.
-// Returns the bus device ID (e.g., "1-1") or empty string if not found.
-func (s *USBScanner) findBusDeviceID(vendor, product string) string {
+// findBusDeviceID maps an lsusb "Bus N Device M" line to its sysfs device
+// directory name by matching the busnum/devnum attributes. lsusb's Device
+// number is the enumeration address, not the port, so the bus/device pair is
+// NOT the sysfs path suffix; matching busnum+devnum also keeps identical
+// vendor:product devices distinct.
+func (s *USBScanner) findBusDeviceID(vendor, product string, bus, device int) string {
 	entries, err := os.ReadDir(s.sysfsPath)
 	if err != nil {
 		return ""
 	}
 
 	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-
 		dirPath := s.sysfsPath + "/" + entry.Name()
 
 		vendorBytes, err := os.ReadFile(dirPath + "/idVendor")
@@ -116,9 +111,19 @@ func (s *USBScanner) findBusDeviceID(vendor, product string) string {
 		if err != nil {
 			continue
 		}
+		busnumBytes, err := os.ReadFile(dirPath + "/busnum")
+		if err != nil {
+			continue
+		}
+		devnumBytes, err := os.ReadFile(dirPath + "/devnum")
+		if err != nil {
+			continue
+		}
 
 		if strings.TrimSpace(string(vendorBytes)) == vendor &&
-			strings.TrimSpace(string(productBytes)) == product {
+			strings.TrimSpace(string(productBytes)) == product &&
+			strings.TrimSpace(string(busnumBytes)) == strconv.Itoa(bus) &&
+			strings.TrimSpace(string(devnumBytes)) == strconv.Itoa(device) {
 			return entry.Name()
 		}
 	}
@@ -128,9 +133,28 @@ func (s *USBScanner) findBusDeviceID(vendor, product string) string {
 
 // ValidateUSBDevices checks that the given devices exist on the host.
 // Returns a list of warnings (non-fatal) and errors (fatal).
+type vendorProduct struct {
+	vendor  string
+	product string
+}
+
 func ValidateUSBDevices(devices []domain.USBPassthroughDevice) (warnings []string, errors []string) {
 	// If no devices to validate, return early
 	if len(devices) == 0 {
+		return
+	}
+
+	seen := make(map[vendorProduct]int)
+	for _, dev := range devices {
+		vp := vendorProduct{dev.Vendor, dev.Product}
+		seen[vp]++
+		if seen[vp] == 2 {
+			errors = append(errors, fmt.Sprintf(
+				"Duplicate USB device selection %s:%s [%s]: identical devices cannot be told apart; select only one",
+				dev.Vendor, dev.Product, dev.Name))
+		}
+	}
+	if len(errors) > 0 {
 		return
 	}
 
@@ -142,10 +166,6 @@ func ValidateUSBDevices(devices []domain.USBPassthroughDevice) (warnings []strin
 	}
 
 	// Build lookup by vendor:product
-	type vendorProduct struct {
-		vendor  string
-		product string
-	}
 	deviceMap := make(map[vendorProduct]bool)
 	for _, d := range allDevices {
 		deviceMap[vendorProduct{d.Vendor, d.Product}] = true

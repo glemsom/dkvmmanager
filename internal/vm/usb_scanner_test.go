@@ -1,7 +1,13 @@
 package vm
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/glemsom/dkvmmanager/internal/domain"
 )
 
 func TestUSBScannerParseLsusbOutput(t *testing.T) {
@@ -96,5 +102,68 @@ func TestValidateUSBDevices(t *testing.T) {
 	}
 	if len(warnings) != 0 {
 		t.Errorf("Expected no warnings for nil devices, got %v", warnings)
+	}
+}
+
+func writeFakeSysfsDevice(t *testing.T, dir, name, vendor, product string, busnum, devnum int) {
+	t.Helper()
+	devDir := filepath.Join(dir, name)
+	if err := os.MkdirAll(devDir, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", devDir, err)
+	}
+	for file, val := range map[string]string{
+		"idVendor":  vendor,
+		"idProduct": product,
+		"busnum":    strconv.Itoa(busnum),
+		"devnum":    strconv.Itoa(devnum),
+	} {
+		if err := os.WriteFile(filepath.Join(devDir, file), []byte(val+"\n"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", file, err)
+		}
+	}
+}
+
+func TestUSBScannerDerivesBusIDFromLsusbLine(t *testing.T) {
+	sysfsDir := t.TempDir()
+	// sysfs names are port paths, not bus-device numbers: devnum 2 lives at 1-6.
+	writeFakeSysfsDevice(t, sysfsDir, "1-1", "046d", "c52b", 1, 1)
+	writeFakeSysfsDevice(t, sysfsDir, "1-6", "046d", "c52b", 1, 2)
+
+	fakeLsusb := filepath.Join(t.TempDir(), "lsusb")
+	script := "#!/bin/sh\ncat <<'OUT'\nBus 001 Device 001: ID 046d:c52b Logitech, Inc. Unifying Receiver\nBus 001 Device 002: ID 046d:c52b Logitech, Inc. Unifying Receiver\nOUT\n"
+	if err := os.WriteFile(fakeLsusb, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake lsusb: %v", err)
+	}
+
+	scanner := &USBScanner{sysfsPath: sysfsDir, lsusbPath: fakeLsusb}
+	devices, err := scanner.ScanDevices()
+	if err != nil {
+		t.Fatalf("ScanDevices: %v", err)
+	}
+	if len(devices) != 2 {
+		t.Fatalf("Expected 2 devices, got %d", len(devices))
+	}
+	if devices[0].ID != "1-1" {
+		t.Errorf("devices[0].ID = %s, want 1-1", devices[0].ID)
+	}
+	if devices[1].ID != "1-6" {
+		t.Errorf("devices[1].ID = %s, want 1-6", devices[1].ID)
+	}
+}
+
+func TestValidateUSBDevicesRejectsDuplicateSelection(t *testing.T) {
+	devices := []domain.USBPassthroughDevice{
+		{Vendor: "046d", Product: "c52b", Name: "Unifying Receiver", BusID: "1-1"},
+		{Vendor: "046d", Product: "c52b", Name: "Unifying Receiver", BusID: "1-2"},
+	}
+	_, errs := ValidateUSBDevices(devices)
+	var found bool
+	for _, e := range errs {
+		if strings.Contains(strings.ToLower(e), "duplicate") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("Expected duplicate-selection error, got %v", errs)
 	}
 }
