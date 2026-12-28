@@ -444,12 +444,12 @@ func (m *VMRunningModel) calculateInfoHeight() int {
 	// Add lines for PCI devices (if runner available)
 	if m.runner != nil {
 		if len(m.runner.PCIPassthroughDevices()) > 0 {
-			height += 1 + len(m.runner.PCIPassthroughDevices())
+			height++
 		}
 
 		// Add lines for USB devices
 		if len(m.runner.USBPassthroughDevices()) > 0 {
-			height += 1 + len(m.runner.USBPassthroughDevices())
+			height++
 		}
 
 		if m.vm.TPMEnabled {

@@ -859,3 +859,38 @@ func TestVMRunningModelViewNarrowWidth(t *testing.T) {
 		t.Error("View should show [RUNNING] even at narrow width")
 	}
 }
+
+func TestVMRunningModelInfoPanelHeightMatchesRender(t *testing.T) {
+	vmObj := &domain.VM{Name: "test-vm", ID: "1", TPMEnabled: true}
+	runCfg := vm.RunConfig{
+		PCIPassthroughConfig: domain.PCIPassthroughConfig{
+			Devices: []domain.PCIPassthroughDevice{
+				{Address: "0000:01:00.0", Name: "GPU"},
+				{Address: "0000:02:00.0", Name: "NIC"},
+			},
+		},
+		USBPassthroughConfig: domain.USBPassthroughConfig{
+			Devices: []domain.USBPassthroughDevice{
+				{Vendor: "046d", Product: "c52b", BusID: "1-1"},
+				{Vendor: "045e", Product: "091c", BusID: "1-2"},
+			},
+		},
+	}
+	m := &VMRunningModel{
+		vm:          vmObj,
+		runner:      vm.NewVMRunner(vmObj, nil, runCfg, false),
+		maxLogLines: 500,
+		vp:          viewport.New(viewport.WithWidth(80), viewport.WithHeight(24)),
+		ready:       true,
+		width:       80,
+		height:      24,
+		status:      "running",
+	}
+	m.SetSize(80, 24)
+
+	renderedLines := strings.Count(m.renderInfoPanel(), "\n")
+	calcHeight := m.calculateInfoHeight()
+	if calcHeight != renderedLines {
+		t.Errorf("calculateInfoHeight=%d but rendered info-panel lines=%d", calcHeight, renderedLines)
+	}
+}
