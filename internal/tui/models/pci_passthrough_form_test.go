@@ -482,9 +482,18 @@ func TestPCIFORMSavePreservesSelectedDevices(t *testing.T) {
 	// Manually ensure the group is fully selected (in case toggleDevice logic is wrong)
 	m.selected["0000:01:00.1"] = true
 
-	// Navigate to save button
 	positions := m.BuildPositions()
-	m.SetFocusIndex(len(positions) - 1)
+	saveIndex := -1
+	for i, pos := range positions {
+		if pos.Kind == form.FocusButton && pos.Key == "save" {
+			saveIndex = i
+			break
+		}
+	}
+	if saveIndex < 0 {
+		t.Fatal("No save button position found")
+	}
+	m.SetFocusIndex(saveIndex)
 
 	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd == nil {
@@ -523,7 +532,17 @@ func TestPCIFORMNoROMInSavedConfig(t *testing.T) {
 	m.selected["0000:01:00.0"] = true
 	m.selected["0000:01:00.1"] = true
 	positions := m.BuildPositions()
-	m.SetFocusIndex(len(positions) - 1)
+	saveIndex := -1
+	for i, pos := range positions {
+		if pos.Kind == form.FocusButton && pos.Key == "save" {
+			saveIndex = i
+			break
+		}
+	}
+	if saveIndex < 0 {
+		t.Fatal("No save button position found")
+	}
+	m.SetFocusIndex(saveIndex)
 
 	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd == nil {
