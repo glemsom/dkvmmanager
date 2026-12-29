@@ -2191,6 +2191,9 @@ func TestBuildQEMUArgsWithHostDMI(t *testing.T) {
 	if !containsString(argStr, "product=SSD 970 EVO Plus") {
 		t.Error("Expected scsi-hd product in args when UseHostDMI is enabled")
 	}
+	if !containsString(argStr, "rotation_rate=1") {
+		t.Error("Expected scsi-hd rotation_rate=1 so the guest sees a non-rotational SSD")
+	}
 }
 
 func TestBuildQEMUArgsWithSLICTable(t *testing.T) {
@@ -2422,6 +2425,9 @@ func TestBuildQEMUArgsWithoutHostDMI(t *testing.T) {
 	}
 	if containsString(argStr, "product=SSD") {
 		t.Error("Expected no product= on scsi-hd when UseHostDMI is disabled")
+	}
+	if !containsString(argStr, "rotation_rate=1") {
+		t.Error("Expected scsi-hd rotation_rate=1 even when UseHostDMI is disabled")
 	}
 }
 

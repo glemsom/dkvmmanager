@@ -319,7 +319,7 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 			if disk == "" {
 				continue
 			}
-			devArg := fmt.Sprintf("scsi-hd,drive=drive%d", i)
+			devArg := fmt.Sprintf("scsi-hd,drive=drive%d,rotation_rate=1", i)
 			if diskVendor != "" {
 				devArg += fmt.Sprintf(",vendor=%s", escapeQEMUValue(diskVendor))
 			}

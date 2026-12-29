@@ -287,6 +287,8 @@ When enabled, QEMU receives four `-smbios type=0/1/2/3` flags populated from the
 
 SMBIOS injection replaces the default "QEMU" / "Standard PC" identifiers that would otherwise appear in the guest, making the guest hardware identity match the real host.
 
+Regardless of this setting, every `scsi-hd` disk is attached with `rotation_rate=1`, which reports the medium as non-rotational so guests see the disk as an SSD rather than an HDD.
+
 ### Per-Die L3 Cache Override
 
 When host topology scan succeeds, additional text fields appear per die:
