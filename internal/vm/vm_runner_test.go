@@ -143,6 +143,47 @@ func TestBuildQEMUArgs(t *testing.T) {
 	}
 }
 
+func TestBuildQEMUArgsRootPortLinkCapabilities(t *testing.T) {
+	cfg := &config.Config{
+		DataFolder: t.TempDir(),
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+	}
+
+	vm := &domain.VM{
+		ID:   "1",
+		Name: "test-vm",
+	}
+
+	runner := NewVMRunner(vm, cfg, RunConfig{
+		PCIPassthroughConfig: domain.PCIPassthroughConfig{
+			Devices: []domain.PCIPassthroughDevice{
+				{Address: "0000:01:00.0"},
+				{Address: "0000:01:00.1"},
+				{Address: "0000:02:00.0"},
+			},
+		},
+	}, false)
+
+	args := runner.buildQEMUArgs(t.TempDir())
+
+	rootPorts := 0
+	for _, arg := range args {
+		if !strings.HasPrefix(arg, "pcie-root-port,") {
+			continue
+		}
+		rootPorts++
+		if !strings.Contains(arg, "x-speed=64") {
+			t.Errorf("Root port missing max link speed: %s", arg)
+		}
+		if !strings.Contains(arg, "x-width=32") {
+			t.Errorf("Root port missing max link width: %s", arg)
+		}
+	}
+	if rootPorts != 2 {
+		t.Errorf("Expected 2 root ports (one per base device), got %d", rootPorts)
+	}
+}
+
 func TestBuildQEMUArgsWithNAT(t *testing.T) {
 	dir := t.TempDir()
 	vmDir := filepath.Join(dir, "vms", "1")

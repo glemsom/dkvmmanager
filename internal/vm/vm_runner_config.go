@@ -365,10 +365,13 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		baseDeviceFuncs[baseDev]++
 	}
 
-	// Create PCIe root ports for each unique base device
+	// Create PCIe root ports for each unique base device.
+	// Advertise the maximum link speed and width supported by QEMU 11.1
+	// so the virtual root port does not limit guest link training; real
+	// endpoints still negotiate down to their own capabilities.
 	for portNum := 1; portNum <= portCount; portNum++ {
 		busName := fmt.Sprintf("root_port%d", portNum)
-		portArgs := fmt.Sprintf("pcie-root-port,id=%s,slot=%d,chassis=%d", busName, portNum, portNum)
+		portArgs := fmt.Sprintf("pcie-root-port,id=%s,slot=%d,chassis=%d,x-speed=64,x-width=32", busName, portNum, portNum)
 		args = append(args, "-device", portArgs)
 	}
 
