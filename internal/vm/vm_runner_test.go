@@ -172,11 +172,11 @@ func TestBuildQEMUArgsRootPortLinkCapabilities(t *testing.T) {
 			continue
 		}
 		rootPorts++
-		if !strings.Contains(arg, "x-speed=64") {
-			t.Errorf("Root port missing max link speed: %s", arg)
+		if !strings.Contains(arg, "x-speed=32") {
+			t.Errorf("Root port missing PCIe 5.0 link speed: %s", arg)
 		}
-		if !strings.Contains(arg, "x-width=32") {
-			t.Errorf("Root port missing max link width: %s", arg)
+		if !strings.Contains(arg, "x-width=8") {
+			t.Errorf("Root port missing x8 link width: %s", arg)
 		}
 	}
 	if rootPorts != 2 {
