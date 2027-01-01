@@ -6,6 +6,82 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.2.10] - 2027-01-01
+
+### Fixed
+- TUI: keep runner log output out of the terminal by routing TPM lifecycle
+  messages through the VM log view and discarding global log output when
+  debug mode is off.
+- TUI: restore production message routing and form framework flows — arm VM
+  log subscription, metrics polling, and exit watcher when the runner becomes
+  available; route `FormSavedMsg` back to the config menu; handle Ctrl+C
+  globally; load LVM volume groups via the framework initializer; wire the
+  start/stop script file browser through the form wrapper; sync viewport and
+  focus after async messages; render validation errors; preserve log scroll
+  position unless at bottom.
+- TUI: allow spaces in VM name input.
+- VM: advertise PCIe 5.0 x8 on root ports.
+- VM: advertise maximum PCIe root port link speed and width.
+- VM: report disks as non-rotational SSDs.
+
+### Changed
+- Docs: remove obsolete documentation under `docs/` (keeping `docs/agents/`)
+  and remove the project layout section from the README.
+
+## [0.2.9] - 2026-12-28
+
+### Added
+- Hugepage auto-sizing honors `reserved_mem_mb`.
+- Host cache info passthrough option (`host-cache-info=on`).
+
+### Fixed
+- VM deletion now removes the VM data directory, preventing stale `qemu.log`,
+  SLIC, and swtpm state from leaking into a recreated VM with a reused ID.
+- Escape commas in `-drive file=` disk/CDROM paths.
+- Detect PCI multifunction devices by whole-list base-device count.
+- Distinguish identical USB devices end to end: key TUI selection by BusID,
+  validate by BusID, and emit QEMU `hostport=<port path>`.
+- Map `lsusb` lines to sysfs BusIDs via `busnum`/`devnum` match and reject
+  duplicate `vendor:product` selections.
+- Expand `~` in `qemu_path`, `tpm_binary`, and `grub_config_path`.
+- TUI: parse `lsblk -p` absolute paths in the block-device picker.
+- TUI: wire per-field cursor offset through `ScrollableForm`.
+- TUI: stop persisting the default script path placeholder on first keystroke.
+- TUI: count PCI/USB info sections as one line each.
+- TUI: count the TPM info line in `calculateInfoHeight`.
+- VM runner: make done channel one-shot and stop retry goroutine leaks.
+- TUI: target the save button by key in PCI form tests.
+
+### Changed
+- Config: source default `ReservedMemMB` from the hugepages constant.
+- Ignore the `.scratch` working directory.
+
+## [0.2.8] - 2026-12-28
+
+### Added
+- Pin RCU housekeeping kthreads to reserved host CPUs.
+- Write `irqaffinity=` alongside CPU isolation kernel parameters.
+
+### Changed
+- Regenerate `internal/version/version_gen.go` for 0.2.7.
+- CI: keep `version_gen.go` in sync with `VERSION` via release-please
+  extra-files and add a guard test for the version annotation.
+
+## [0.2.7] - 2026-07-30
+
+### Added
+- Host hardware identity injection (SMBIOS types 0–3 and disk model/vendor
+  from host DMI) with a `UseHostDMI` CPU option.
+  ([#157](https://github.com/glemsom/dkvmmanager/pull/157))
+- ACPI SLIC table override to replace BOCHS/BXPC identifiers.
+  ([#154](https://github.com/glemsom/dkvmmanager/issues/154))
+- Emit `-hypervisor` alongside `kvm=off` when HideKVM is enabled, and update
+  the toggle label to "Hide hypervisor presence".
+  ([#152](https://github.com/glemsom/dkvmmanager/issues/152))
+
+### Fixed
+- Escape commas in QEMU `-smbios` and `-device` values.
+
 ## [0.2.6] - 2026-07-11
 
 ### Added
@@ -464,7 +540,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added yq and jq to Docker image for improved scripting
 
 <!-- Links -->
-[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.10...HEAD
+[0.2.10]: https://github.com/glemsom/dkvmmanager/compare/v0.2.9...v0.2.10
+[0.2.9]: https://github.com/glemsom/dkvmmanager/compare/v0.2.8...v0.2.9
+[0.2.8]: https://github.com/glemsom/dkvmmanager/compare/v0.2.7...v0.2.8
+[0.2.7]: https://github.com/glemsom/dkvmmanager/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/glemsom/dkvmmanager/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/glemsom/dkvmmanager/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/glemsom/dkvmmanager/compare/v0.2.3...v0.2.4
