@@ -2,8 +2,6 @@
 package models
 
 import (
-	"fmt"
-
 	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
 )
@@ -106,10 +104,7 @@ func (m *CPUOptionsFormModel) handleCharInput(ch string) {
 
 // validateAndSaveCmd persists the CPU options and returns a tea.Cmd.
 func (m *CPUOptionsFormModel) validateAndSaveCmd() (tea.Model, tea.Cmd) {
-	m.errors = make(map[string]string)
-
-	if err := m.repo.SaveConfig("cpu_options", *m.options); err != nil {
-		m.errors["save"] = fmt.Sprintf("Failed to save: %v", err)
+	if err := m.saveWithValidation(); err != nil {
 		return m, nil
 	}
 
@@ -126,9 +121,7 @@ func (m *CPUOptionsFormModel) HandleEnter(pos form.FocusPos) (form.FormResult, t
 		return form.ResultNone, nil
 	case form.FocusButton:
 		if pos.Key == "save" {
-			m.errors = make(map[string]string)
-			if err := m.repo.SaveConfig("cpu_options", *m.options); err != nil {
-				m.errors["save"] = fmt.Sprintf("Failed to save: %v", err)
+			if err := m.saveWithValidation(); err != nil {
 				return form.ResultNone, nil
 			}
 			return form.ResultNone, func() tea.Msg { return CPUOptionsUpdatedMsg{} }

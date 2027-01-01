@@ -121,7 +121,12 @@ func (m *VMFormModel) RenderHeader() string {
 
 // RenderFooter returns the form footer.
 func (m *VMFormModel) RenderFooter() string {
-	return styles.MutedTextStyle().Render("Tab/Shift+Tab Navigate  PgUp/PgDown Scroll  Space/Enter Toggle  Space/Enter Save  ESC Cancel")
+	var parts []string
+	if errMsg, ok := m.errors["save"]; ok && errMsg != "" {
+		parts = append(parts, styles.ErrorTextStyle().Render("Error: "+errMsg), "")
+	}
+	parts = append(parts, styles.MutedTextStyle().Render("Tab/Shift+Tab Navigate  PgUp/PgDown Scroll  Space/Enter Toggle  Space/Enter Save  ESC Cancel"))
+	return strings.Join(parts, "\n")
 }
 
 // OnEnter is called when the form becomes active.

@@ -2,6 +2,8 @@
 package models
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/domain"
@@ -12,8 +14,8 @@ import (
 // StartStopScriptFormModel is a form for editing start/stop scripts.
 // It implements the form.FormModel interface for use with ScrollableForm.
 type StartStopScriptFormModel struct {
-	repo        *vm.Repository
-	config      domain.StartStopScript
+	repo      *vm.Repository
+	config    domain.StartStopScript
 	pciConfig domain.PCIPassthroughConfig // For displaying in builtin mode
 
 	// Focus state
@@ -96,21 +98,34 @@ func (m *StartStopScriptFormModel) RenderHeader() string {
 
 // RenderFooter returns the form footer markup (help text).
 func (m *StartStopScriptFormModel) RenderFooter() string {
-	return startStopScriptMutedStyle.Render("Tab/Shift+Tab Navigate  PgUp/PgDown Scroll  Space/Enter Toggle  Space/Enter Save  ESC Cancel")
+	parts := []string{}
+	if errMsg := m.errors["save"]; errMsg != "" {
+		parts = append(parts, startStopScriptErrorStyle.Render("Error: "+errMsg))
+		parts = append(parts, "")
+	}
+	parts = append(parts, startStopScriptMutedStyle.Render("Tab/Shift+Tab Navigate  PgUp/PgDown Scroll  Space/Enter Toggle  Space/Enter Save  ESC Cancel"))
+	return strings.Join(parts, "\n")
 }
 
 // RenderPosition returns the markup for a single position.
 func (m *StartStopScriptFormModel) RenderPosition(pos form.FocusPos, focused bool, cursorOffset int) string {
+	var rendered string
 	switch pos.Kind {
 	case form.FocusToggle:
-		return m.renderTogglePosition(focused)
+		rendered = m.renderTogglePosition(focused)
 	case form.FocusText:
-		return m.renderTextPosition(pos, focused, cursorOffset)
+		rendered = m.renderTextPosition(pos, focused, cursorOffset)
 	case form.FocusButton:
-		return m.renderButtonPosition(pos, focused)
+		rendered = m.renderButtonPosition(pos, focused)
 	default:
-		return ""
+		rendered = ""
 	}
+	if pos.Key != "save" {
+		if errMsg := m.errors[pos.Key]; errMsg != "" {
+			rendered += "\n  " + startStopScriptErrorStyle.Render(errMsg)
+		}
+	}
+	return rendered
 }
 
 // HandleEnter is called when the user presses Enter on a position.
@@ -138,6 +153,7 @@ func (m *StartStopScriptFormModel) HandleEnter(pos form.FocusPos) (form.FormResu
 		}
 		if pos.Key == "save" {
 			// Save the configuration
+			m.errors = make(map[string]string)
 			if err := m.repo.SaveConfig("custom_script", m.config); err != nil {
 				m.errors["save"] = err.Error()
 				return form.ResultNone, nil
@@ -283,6 +299,40 @@ func (m *StartStopScriptFormModel) effectiveCursor(key string, val string) int {
 // CursorOffset returns the effective cursor offset for the given position.
 func (m *StartStopScriptFormModel) CursorOffset(pos form.FocusPos) int {
 	return m.effectiveCursor(pos.Key, m.getScriptPath(pos.Key))
+}
+
+// HandleMessage implements form.MessageHandler for async file browser messages.
+func (m *StartStopScriptFormModel) HandleMessage(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case DirectoryLoadedMsg:
+		// Directory listing update: side effect already applied by loadDirectory.
+		return nil
+	case FileSelectedMsg:
+		m.handleFileSelected(msg)
+		return nil
+	}
+	return nil
+}
+
+// HandleKey implements the framework key interceptor so keys (including ESC)
+// are routed to the active file browser instead of the form underneath.
+func (m *StartStopScriptFormModel) HandleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if m.fileBrowser == nil || !m.fileBrowser.active {
+		return nil, false
+	}
+	inner, cmd := m.fileBrowser.Update(msg)
+	if fb, ok := inner.(*FileBrowserModel); ok {
+		m.fileBrowser = fb
+	}
+	return cmd, true
+}
+
+// ViewOverride implements the framework view override for the active file browser.
+func (m *StartStopScriptFormModel) ViewOverride() (tea.View, bool) {
+	if m.fileBrowser == nil || !m.fileBrowser.active {
+		return tea.View{}, false
+	}
+	return m.fileBrowser.View(), true
 }
 
 // --- Backward-compatible Init/Update/View ---

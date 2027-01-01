@@ -63,9 +63,9 @@ type LVCreateFormModel struct {
 	preview       string
 
 	// ScrollableForm wrapper (for backward-compatible Update/View/Init/SetSize)
-	form *form.ScrollableForm
+	form       *form.ScrollableForm
 	dryRunMode bool
-	debugMode    bool
+	debugMode  bool
 }
 
 func NewLVCreateFormModel(dryRunMode, debugMode bool) *LVCreateFormModel {
@@ -73,8 +73,8 @@ func NewLVCreateFormModel(dryRunMode, debugMode bool) *LVCreateFormModel {
 		volumeName:    "my-data-volume",
 		sizeValue:     "100",
 		errors:        map[string]string{},
-		dryRunMode:   dryRunMode,
-		debugMode:    debugMode,
+		dryRunMode:    dryRunMode,
+		debugMode:     debugMode,
 		cursorOffsets: make(map[string]int),
 	}
 	m.form = form.NewScrollableForm(m)
@@ -155,7 +155,7 @@ func (m *LVCreateFormModel) BuildPositions() []form.FocusPos {
 	return positions
 }
 
-func (m *LVCreateFormModel) CurrentIndex() int { return m.focusIndex }
+func (m *LVCreateFormModel) CurrentIndex() int   { return m.focusIndex }
 func (m *LVCreateFormModel) SetFocusIndex(i int) { m.focusIndex = i }
 
 func (m *LVCreateFormModel) RenderHeader() string {
@@ -164,26 +164,39 @@ func (m *LVCreateFormModel) RenderHeader() string {
 }
 
 func (m *LVCreateFormModel) RenderFooter() string {
-	return styles.MutedTextStyle().Render("Tab Navigate  Enter Select/Submit  ESC Cancel")
+	var parts []string
+	// Show top-level errors (not tied to a single focus position) if any.
+	for _, key := range []string{"save", "error"} {
+		if errMsg := m.errors[key]; errMsg != "" {
+			parts = append(parts, styles.ErrorTextStyle().Render("Error: "+errMsg))
+		}
+	}
+	parts = append(parts, styles.MutedTextStyle().Render("Tab Navigate  Enter Select/Submit  ESC Cancel"))
+	return strings.Join(parts, "\n")
 }
 
 func (m *LVCreateFormModel) RenderPosition(pos form.FocusPos, focused bool, cursorOffset int) string {
+	var rendered string
 	switch pos.Key {
 	case "vg":
-		return m.renderVGPosition(focused)
+		rendered = m.renderVGPosition(focused)
 	case "name":
-		return m.renderNamePosition(focused, cursorOffset)
+		rendered = m.renderNamePosition(focused, cursorOffset)
 	case "size":
-		return m.renderSizePosition(focused, cursorOffset)
+		rendered = m.renderSizePosition(focused, cursorOffset)
 	case "unit":
-		return m.renderUnitPosition(focused)
+		rendered = m.renderUnitPosition(focused)
 	case "thin", "stripped", "contig", "ro":
-		return m.renderTogglePosition(pos, focused)
+		rendered = m.renderTogglePosition(pos, focused)
 	case "create", "cancel":
-		return m.renderButtonPosition(pos, focused)
+		rendered = m.renderButtonPosition(pos, focused)
 	default:
-		return pos.Label
+		rendered = pos.Label
 	}
+	if errMsg := m.errors[pos.Key]; errMsg != "" {
+		rendered += "\n  " + styles.ErrorTextStyle().Render(errMsg)
+	}
+	return rendered
 }
 
 // renderVGPosition renders the Volume Group selector.
@@ -305,7 +318,18 @@ func (m *LVCreateFormModel) submitCreate() (form.FormResult, tea.Cmd) {
 	if m.validate() {
 		return form.ResultSave, m.createCmd()
 	}
+	m.focusFirstError()
 	return form.ResultNone, nil
+}
+
+// focusFirstError moves focus to the first position with a validation error.
+func (m *LVCreateFormModel) focusFirstError() {
+	for i, p := range m.positions {
+		if _, ok := m.errors[p.Key]; ok {
+			m.focusIndex = i
+			return
+		}
+	}
 }
 
 func (m *LVCreateFormModel) HandleChar(pos form.FocusPos, ch string) {
@@ -338,8 +362,8 @@ func (m *LVCreateFormModel) HandleDelete(pos form.FocusPos) {
 	// No delete handling needed for LV create
 }
 
-func (m *LVCreateFormModel) OnEnter()    {}
-func (m *LVCreateFormModel) OnExit()     {}
+func (m *LVCreateFormModel) OnEnter()        {}
+func (m *LVCreateFormModel) OnExit()         {}
 func (m *LVCreateFormModel) SetFocused(bool) {}
 
 // --- arrowKeyHandler interface ---
@@ -379,6 +403,12 @@ func (m *LVCreateFormModel) HandleRight(pos form.FocusPos) {
 // --- spaceHandler interface ---
 
 func (m *LVCreateFormModel) HandleSpace(pos form.FocusPos) {
+	_ = m.HandleSpaceCmd(pos)
+}
+
+// HandleSpaceCmd handles Space key input and returns a command for actions
+// such as creating the logical volume.
+func (m *LVCreateFormModel) HandleSpaceCmd(pos form.FocusPos) tea.Cmd {
 	switch pos.Key {
 	case "thin":
 		m.isThinPool = !m.isThinPool
@@ -390,9 +420,11 @@ func (m *LVCreateFormModel) HandleSpace(pos form.FocusPos) {
 		m.isReadOnly = !m.isReadOnly
 	case "create":
 		if m.validate() {
-			m.createCmd() // Execute inline since HandleSpace returns nothing
+			return m.createCmd()
 		}
+		m.focusFirstError()
 	}
+	return nil
 }
 
 // --- handleMessage interface for async VG loading ---
@@ -691,7 +723,7 @@ func parseVGSOutput(output string, debugMode bool) ([]VolumeGroup, error) {
 		}
 
 		parts := splitVGSLine(line)
-	if debugMode {
+		if debugMode {
 			log.Printf("[DEBUG] LV create: parse line=%q parts=%q", line, parts)
 		}
 		if len(parts) < 5 {

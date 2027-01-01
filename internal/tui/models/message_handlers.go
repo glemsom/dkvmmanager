@@ -3,7 +3,6 @@ package models
 
 import (
 	"fmt"
-	"log"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
@@ -23,29 +22,6 @@ func (m *MainModel) UnifiedViewReturn(statusMessage string) (tea.Model, tea.Cmd)
 	if m.viewRegistry != nil && m.viewRegistry.IsActive() {
 		m.viewRegistry.Deactivate()
 	}
-	return m, nil
-}
-
-// handleViewChangeMsg handles ViewChangeMsg from sub-models
-func (m *MainModel) handleViewChangeMsg(vcm ViewChangeMsg) (tea.Model, tea.Cmd) {
-	if m.debugMode {
-		log.Printf("[DEBUG] View change: %s -> %s", m.currentView, vcm.View)
-	}
-	m.currentView = vcm.View
-	if vcm.View == ViewMainMenu {
-		// Refresh menu items when returning from VM creation
-		m.rebuildMenuList()
-	}
-	return m, nil
-}
-
-// handleVMStoppedMsg handles VMStoppedMsg from running model
-func (m *MainModel) handleVMStoppedMsg(vsm VMStoppedMsg) (tea.Model, tea.Cmd) {
-	m.statusBar.SetMessage(fmt.Sprintf("VM '%s' stopped: %s", vsm.VMName, vsm.Reason))
-	// Return to main menu when VM stops
-	m.currentView = ViewMainMenu
-	m.rebuildMenuList()
-	m.breadcrumbs.Clear()
 	return m, nil
 }
 
@@ -109,26 +85,52 @@ func (m *MainModel) handleVMDeleted(msg VMDeletedMsg) (tea.Model, tea.Cmd) {
 	return m.UnifiedViewReturn(fmt.Sprintf("VM '%s' deleted successfully", msg.VMName))
 }
 
-// handlePCIVFIOKernelApplied handles PCIVFIOKernelAppliedMsg.
-func (m *MainModel) handlePCIVFIOKernelApplied(msg PCIVFIOKernelAppliedMsg) (tea.Model, tea.Cmd) {
-	var status string
+// pciKernelAppliedStatus returns the status bar message for a PCI kernel apply.
+func pciKernelAppliedStatus(msg PCIVFIOKernelAppliedMsg) string {
 	if msg.Success {
-		status = "vfio-pci.ids applied to kernel successfully"
-	} else {
-		status = "Apply to kernel failed: " + msg.Error
+		return "vfio-pci.ids applied to kernel successfully"
 	}
-	return m.UnifiedViewReturn(status)
+	return "Apply to kernel failed: " + msg.Error
 }
 
-// handleVCPUCPUKernelApplied handles VCPUCPUKernelAppliedMsg.
-func (m *MainModel) handleVCPUCPUKernelApplied(msg VCPUCPUKernelAppliedMsg) (tea.Model, tea.Cmd) {
-	var status string
+// vcpuKernelAppliedStatus returns the status bar message for a vCPU kernel apply.
+func vcpuKernelAppliedStatus(msg VCPUCPUKernelAppliedMsg) string {
 	if msg.Success {
-		status = "CPU isolation parameters applied to kernel successfully"
-	} else {
-		status = "Apply to kernel failed: " + msg.Error
+		return "CPU isolation parameters applied to kernel successfully"
 	}
-	return m.UnifiedViewReturn(status)
+	return "Apply to kernel failed: " + msg.Error
+}
+
+// routeKernelApplied delivers an async kernel-apply result to the active form
+// so it can display the result in its own footer, and updates the status bar.
+// If no form is active it falls back to returning to the config menu.
+func (m *MainModel) routeKernelApplied(msg tea.Msg, status string) (tea.Model, tea.Cmd) {
+	m.statusBar.SetMessage(status)
+	if m.viewRegistry != nil && m.viewRegistry.IsActive() {
+		activeModel := m.viewRegistry.ActiveModel()
+		if activeModel != nil {
+			newModel, cmd := activeModel.Update(msg)
+			if svm, ok := newModel.(SubViewModel); ok {
+				m.viewRegistry.Active().Model = svm
+			} else {
+				return newModel, cmd
+			}
+			return m, cmd
+		}
+	}
+	m.currentView = ViewConfigMenu
+	m.breadcrumbs.Clear()
+	return m, nil
+}
+
+// handlePCIVFIOKernelApplied handles PCIVFIOKernelAppliedMsg (legacy/direct).
+func (m *MainModel) handlePCIVFIOKernelApplied(msg PCIVFIOKernelAppliedMsg) (tea.Model, tea.Cmd) {
+	return m.UnifiedViewReturn(pciKernelAppliedStatus(msg))
+}
+
+// handleVCPUCPUKernelApplied handles VCPUCPUKernelAppliedMsg (legacy/direct).
+func (m *MainModel) handleVCPUCPUKernelApplied(msg VCPUCPUKernelAppliedMsg) (tea.Model, tea.Cmd) {
+	return m.UnifiedViewReturn(vcpuKernelAppliedStatus(msg))
 }
 
 // handleLVCreateUpdated handles LVCreateUpdatedMsg.
@@ -274,15 +276,7 @@ func (m *MainModel) handleSubViewMsg(nextMsg tea.Msg) (tea.Model, tea.Cmd) {
 
 	// Special handling for interface-based messages (form.FormSavedMsg)
 	if form.IsFormSavedMsg(nextMsg) {
-		if status := form.FormSavedStatus(nextMsg); status != "" {
-			m.statusBar.SetMessage(status)
-		}
-		m.currentView = ViewConfigMenu
-		m.breadcrumbs.Clear()
-		if m.viewRegistry != nil && m.viewRegistry.IsActive() {
-			m.viewRegistry.Deactivate()
-		}
-		return m, nil
+		return m.UnifiedViewReturn(form.FormSavedStatus(nextMsg))
 	}
 
 	return m, nil

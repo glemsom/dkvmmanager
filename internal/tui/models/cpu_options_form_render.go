@@ -65,7 +65,11 @@ func (m *CPUOptionsFormModel) RenderPosition(pos form.FocusPos, focused bool, cu
 		if focused && cursorOffset >= 0 {
 			cursor = cursorOffset
 		}
-		return m.renderTextInput(pos.Label, val, cursor, focused)
+		rendered := m.renderTextInput(pos.Label, val, cursor, focused)
+		if errMsg := m.errors[pos.Key]; errMsg != "" {
+			rendered += "\n  " + cpuOptErrorStyle.Render(errMsg)
+		}
+		return rendered
 
 	case form.FocusButton:
 		if pos.Key == "save" {

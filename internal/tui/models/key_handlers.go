@@ -4,10 +4,10 @@ package models
 import (
 	"fmt"
 	"log"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/tui/components"
+	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
 	"github.com/glemsom/dkvmmanager/internal/vm"
 )
 
@@ -19,6 +19,22 @@ func (m *MainModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Debug log all messages
 	if m.debugMode {
 		log.Printf("[DEBUG] Update received: %T", msg)
+	}
+
+	// Global Ctrl+C: works from every sub-view/form. Special cases delegate
+	// to the active model: VMRunning force-stops a running VM, and an active
+	// file browser treats Ctrl+C as cancel (matching ESC/FileBrowserModel).
+	if km, ok := msg.(tea.KeyPressMsg); ok && km.String() == "ctrl+c" {
+		if m.viewRegistry != nil && m.viewRegistry.ActiveName() == ViewVMRunning {
+			if rvm, ok := m.viewRegistry.ActiveModel().(*VMRunningModel); ok &&
+				rvm.Runner() != nil && rvm.Runner().IsRunning() {
+				return m.delegateToSubView(msg)
+			}
+		}
+		if m.isFileBrowserActiveInSubView() {
+			return m.delegateToSubView(msg)
+		}
+		return m.handleKeyPress(km)
 	}
 
 	// Handle ESC for sub-views before routing to sub-view Update blocks.
@@ -105,24 +121,14 @@ func (m *MainModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	// Handle VM started (runner is now available, start log/status/exit watchers)
+	// Handle VM started (runner is now available, arm log/exit/metrics flows)
 	if vsm, ok := msg.(VMStartedMsg); ok {
 		if m.vmRunningModel != nil {
-			m.vmRunningModel.runner = vsm.Runner
-			m.vmRunningModel.status = "starting" // will be updated by initialStatus
-			m.vmRunningModel.pollingSince = time.Now()
-			// Init() already dispatched the startup batch; avoid duplicate
-			// tick chains that interleave and double QMP traffic.
-			if !m.vmRunningModel.startupDispatched {
-				m.vmRunningModel.startupDispatched = true
-				return m, tea.Batch(
-					m.vmRunningModel.seedAndSubscribe(),
-					m.vmRunningModel.waitForVMExit(),
-					m.vmRunningModel.pollStatus(),
-					m.vmRunningModel.initialStatus(),
-					m.vmRunningModel.pollMetrics(),
-				)
+			updated, cmd := m.vmRunningModel.Update(vsm)
+			if rvm, ok := updated.(*VMRunningModel); ok {
+				m.vmRunningModel = rvm
 			}
+			return m, cmd
 		}
 		return m, nil
 	}
@@ -148,11 +154,17 @@ func (m *MainModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case PowerOffMsg:
 		return m.handlePowerOff(msg)
 	case PCIVFIOKernelAppliedMsg:
-		return m.handlePCIVFIOKernelApplied(msg)
+		return m.routeKernelApplied(msg, pciKernelAppliedStatus(msg))
 	case VCPUCPUKernelAppliedMsg:
-		return m.handleVCPUCPUKernelApplied(msg)
+		return m.routeKernelApplied(msg, vcpuKernelAppliedStatus(msg))
 	case LVCreateUpdatedMsg:
 		return m.handleLVCreateUpdated(msg)
+	}
+
+	// Route form save result messages (FormSavedMsg implementations) to the
+	// common return path so saving any form closes it and shows the status.
+	if form.IsFormSavedMsg(msg) {
+		return m.UnifiedViewReturn(form.FormSavedStatus(msg))
 	}
 
 	// Handle WindowSizeMsg before registry dispatch so windowWidth/windowHeight
@@ -185,8 +197,6 @@ func (m *MainModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 	}
-
-
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -384,7 +394,7 @@ func (m *MainModel) handleVMSelection() (tea.Model, tea.Cmd) {
 		}
 
 		return m, tea.Batch(
-			m.vmRunningModel.Init(),               // polls with nil runner → shows "[STARTING]"
+			m.vmRunningModel.Init(), // polls with nil runner → shows "[STARTING]"
 			startVMCommand(runner, vmObj.Name, vmObj.ID),
 		)
 	}
@@ -492,7 +502,3 @@ func (m *MainModel) delegateToSubView(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	return m, nil
 }
-
-
-
-

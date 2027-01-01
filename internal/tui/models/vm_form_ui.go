@@ -24,7 +24,7 @@ func (m *VMFormModel) RenderPosition(pos form.FocusPos, focused bool, cursorOffs
 		if cursorOffset >= 0 {
 			cursor = cursorOffset
 		}
-		return m.renderTextInput("VM Name", val, cursor, focused)
+		return m.renderTextInput("VM Name", "vmName", val, cursor, focused)
 
 	case "macAddress":
 		val := m.macAddress
@@ -32,7 +32,7 @@ func (m *VMFormModel) RenderPosition(pos form.FocusPos, focused bool, cursorOffs
 		if cursorOffset >= 0 {
 			cursor = cursorOffset
 		}
-		return m.renderTextInput("MAC Address", val, cursor, focused)
+		return m.renderTextInput("MAC Address", "macAddress", val, cursor, focused)
 
 	case "vncEnabled", "tpmEnabled", "networkMode":
 		label := m.fieldLabel(pos.Key)
@@ -109,7 +109,7 @@ func (m *VMFormModel) RenderPosition(pos form.FocusPos, focused bool, cursorOffs
 }
 
 // renderTextInput renders a labeled text input with an optional cursor
-func (m *VMFormModel) renderTextInput(label, value string, cursor int, focused bool) string {
+func (m *VMFormModel) renderTextInput(label, fieldKey, value string, cursor int, focused bool) string {
 	// Shared styles with explicit Background to prevent ANSI bleed on 16-color terms
 	textStyle := lipgloss.NewStyle().
 		Foreground(styles.Colors.Primary).
@@ -157,7 +157,7 @@ func (m *VMFormModel) renderTextInput(label, value string, cursor int, focused b
 
 	// Add error after the input
 	result := prefix + labelPart + valPart
-	if errMsg, ok := m.errors[strings.ToLower(label)]; ok {
+	if errMsg, ok := m.errors[fieldKey]; ok {
 		result += "\n  " + styles.ErrorTextStyle().Render(errMsg)
 	}
 

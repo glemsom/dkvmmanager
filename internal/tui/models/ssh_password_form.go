@@ -5,20 +5,20 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/viewport"
-	"charm.land/lipgloss/v2"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
 	"github.com/glemsom/dkvmmanager/internal/tui/styles"
 )
 
 // Style variables for the SSH password form.
 var (
-	sshPwLabelStyle   = lipgloss.NewStyle().Foreground(styles.Colors.ForegroundDim)
-	sshPwFocusStyle   = styles.FormFocusStyle()
-	sshPwInputStyle   = styles.FormInputStyle()
-	sshPwErrorStyle   = styles.ErrorTextStyle()
-	sshPwMutedStyle   = styles.FormMutedStyle()
-	sshPwSaveStyle    = styles.FormSaveStyle()
+	sshPwLabelStyle    = lipgloss.NewStyle().Foreground(styles.Colors.ForegroundDim)
+	sshPwFocusStyle    = styles.FormFocusStyle()
+	sshPwInputStyle    = styles.FormInputStyle()
+	sshPwErrorStyle    = styles.ErrorTextStyle()
+	sshPwMutedStyle    = styles.FormMutedStyle()
+	sshPwSaveStyle     = styles.FormSaveStyle()
 	sshPwStrengthStyle = styles.FormInputStyle()
 )
 
@@ -64,14 +64,14 @@ type SSHPasswordFormModel struct {
 
 	// Rendering cache
 	renderedLines []string
-	dryRunMode bool
+	dryRunMode    bool
 }
 
 // NewSSHPasswordFormModel creates a new SSH password form model.
 func NewSSHPasswordFormModel(dryRunMode bool) *SSHPasswordFormModel {
 	m := &SSHPasswordFormModel{
 		cursorOffsets: make(map[string]int),
-		dryRunMode:   dryRunMode,
+		dryRunMode:    dryRunMode,
 		errors:        make(map[string]string),
 	}
 	m.positions = m.buildPositions()
@@ -117,7 +117,11 @@ func (m *SSHPasswordFormModel) RenderPosition(pos form.FocusPos, focused bool, c
 		if focused && cursorOffset >= 0 {
 			cursor = cursorOffset
 		}
-		return m.renderPasswordInput(pos.Label, val, cursor, focused)
+		rendered := m.renderPasswordInput(pos.Label, val, cursor, focused)
+		if errMsg := m.errors[pos.Key]; errMsg != "" {
+			rendered += "\n  " + sshPwErrorStyle.Render(errMsg)
+		}
+		return rendered
 	case "apply":
 		// Strength indicator + button
 		strength := passwordStrength(m.newPassword)
@@ -157,6 +161,7 @@ func (m *SSHPasswordFormModel) HandleEnter(pos form.FocusPos) (form.FormResult, 
 	switch pos.Key {
 	case "apply":
 		if !m.validate() {
+			m.focusFirstError()
 			return form.ResultNone, nil
 		}
 		m.applying = true
@@ -279,6 +284,16 @@ func (m *SSHPasswordFormModel) renderPasswordInput(label, value string, cursor i
 	}
 
 	return prefix + labelPart + valPart
+}
+
+// focusFirstError moves focus to the first field with a validation error.
+func (m *SSHPasswordFormModel) focusFirstError() {
+	for i, p := range m.BuildPositions() {
+		if _, ok := m.errors[p.Key]; ok {
+			m.focusIndex = i
+			return
+		}
+	}
 }
 
 // --- Internal helpers ---

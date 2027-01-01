@@ -57,13 +57,34 @@ func (m *CPUOptionsFormModel) saveWithValidation() error {
 	// Validate VendorID
 	if err := m.validateField("VendorID", m.getTextValue("VendorID")); err != "" {
 		m.setError("VendorID", err)
+		m.focusFirstErrorField("VendorID")
 		return fmt.Errorf("VendorID: %s", err)
 	}
 
 	// Save to VM manager (dereference pointer)
 	if err := m.repo.SaveConfig("cpu_options", *m.options); err != nil {
+		m.setError("save", fmt.Sprintf("Failed to save: %v", err))
 		return fmt.Errorf("failed to save: %w", err)
 	}
 
 	return nil
+}
+
+// focusFirstErrorField moves focus to the first position with an error so the
+// inline error message is visible in the viewport.
+func (m *CPUOptionsFormModel) focusFirstErrorField(defaultKey string) {
+	for i, p := range m.positions {
+		if _, ok := m.errors[p.Key]; ok {
+			m.focusIndex = i
+			return
+		}
+	}
+	if defaultKey != "" {
+		for i, p := range m.positions {
+			if p.Key == defaultKey {
+				m.focusIndex = i
+				return
+			}
+		}
+	}
 }

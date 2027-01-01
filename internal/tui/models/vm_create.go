@@ -34,15 +34,11 @@ func (m *VMCreateModel) Init() tea.Cmd {
 func (m *VMCreateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if fm, ok := m.form.Model().(*VMFormModel); ok {
 		if fm.FileBrowserActive() {
-			// Handle DiskAddedMsg - forward it to the form for processing
-			if dam, ok := msg.(DiskAddedMsg); ok {
-				_ = fm.HandleMessage(dam)
-				return m, nil
-			}
-			// Handle FileSelectedMsg - forward it to the form for processing
-			if fsm, ok := msg.(FileSelectedMsg); ok {
-				_ = fm.HandleMessage(fsm)
-				return m, nil
+			// Route picker results through the framework so focus/viewport
+			// are synchronised after the form processes them.
+			switch msg.(type) {
+			case DiskAddedMsg, FileSelectedMsg:
+				return m.forwardToForm(msg)
 			}
 			if fm.addDiskModel != nil {
 				inner, cmd := fm.addDiskModel.Update(msg)

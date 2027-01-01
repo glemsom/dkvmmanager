@@ -16,7 +16,11 @@ func (m *VMFormModel) HandleEnter(pos form.FocusPos) (form.FormResult, tea.Cmd) 
 		m.addItem(pos.Key)
 		return form.ResultNone, nil
 	case "save":
-		return form.ResultSave, m.validateAndSaveCmd()
+		cmd := m.validateAndSaveCmd()
+		if cmd == nil {
+			return form.ResultNone, nil
+		}
+		return form.ResultSave, cmd
 	case "vncEnabled", "tpmEnabled", "networkMode":
 		m.toggleValue(pos.Key)
 		return form.ResultNone, nil

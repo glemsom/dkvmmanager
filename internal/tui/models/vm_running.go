@@ -42,7 +42,8 @@ type VMLogMsg struct {
 // LogSeedMsg is sent after seeding the log buffer from the persisted file.
 // It carries the lines read from the persisted log to initialize the view.
 type LogSeedMsg struct {
-	Lines []string
+	Lines  []string
+	LogSub <-chan string
 }
 
 // VMStatusUpdateMsg is sent periodically to refresh VM status
@@ -76,7 +77,7 @@ type VMRunningModel struct {
 	logSub <-chan string
 
 	// Status
-	status  string
+	status string
 
 	// Status polling tracking
 	pollingSince time.Time
@@ -91,10 +92,9 @@ type VMRunningModel struct {
 	// Info panel height (calculated)
 	infoHeight int
 
-	// startupDispatched guards against duplicate command batches.
-	// Set to true once the first poll/seed/exit batch has been returned
-	// from either Init or a VMStartedMsg handler.
-	startupDispatched bool
+	// runnerFlowsArmed guards against arming duplicate log-seed, exit-watch
+	// and metrics chains when VMStartedMsg is delivered more than once.
+	runnerFlowsArmed bool
 }
 
 // NewVMRunningModel creates a new VM running model
@@ -106,18 +106,31 @@ func NewVMRunningModel(vmObj *domain.VM, runner *vm.VMRunner) *VMRunningModel {
 	}
 }
 
-// Init initializes the model. Commands that require a runner (polling,
-// exit-watch) no-op when the runner is nil and kick in once VMStartedMsg
-// sets the runner. startupDispatched guards against duplicate batches.
+// Init initializes the model. It performs an immediate status query; the
+// resulting VMStatusUpdateMsg starts the single periodic pollStatus chain.
+// Runner-dependent flows (log seed/subscription, exit watcher, metrics) are
+// armed once VMStartedMsg delivers the runner, or immediately if a runner
+// was supplied at construction time.
 func (m *VMRunningModel) Init() tea.Cmd {
-	m.startupDispatched = true
-	return tea.Batch(
-		m.seedAndSubscribe(), // seed from persisted log, then subscribe
+	cmds := []tea.Cmd{m.initialStatus()}
+	if m.runner != nil {
+		cmds = append(cmds, m.armRunnerFlows()...)
+	}
+	return tea.Batch(cmds...)
+}
+
+// armRunnerFlows arms the log seed/subscription, exit watcher and metrics
+// polling commands exactly once, once a runner is available.
+func (m *VMRunningModel) armRunnerFlows() []tea.Cmd {
+	if m.runner == nil || m.runnerFlowsArmed {
+		return nil
+	}
+	m.runnerFlowsArmed = true
+	return []tea.Cmd{
+		m.seedAndSubscribe(),
 		m.waitForVMExit(),
-		m.pollStatus(),      // periodic (500ms)
-		m.initialStatus(),   // immediate
-		m.pollMetrics(),     // periodic (2s) — decoupled from status poll
-	)
+		m.pollMetrics(),
+	}
 }
 
 // seedAndSubscribe reads the last N lines from the persisted log, seeds the
@@ -134,9 +147,9 @@ func (m *VMRunningModel) seedAndSubscribe() tea.Cmd {
 		lines, _ := m.runner.RecentLog(500)
 
 		// Subscribe to live log (drains any buffered lines first)
-		m.logSub = m.runner.Subscribe()
+		sub := m.runner.Subscribe()
 
-		return LogSeedMsg{Lines: lines}
+		return LogSeedMsg{Lines: lines, LogSub: sub}
 	}
 }
 
@@ -288,6 +301,10 @@ func (m *VMRunningModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case LogSeedMsg:
+		// Store the live log subscription delivered by seedAndSubscribe.
+		if msg.LogSub != nil {
+			m.logSub = msg.LogSub
+		}
 		// Seed the ring buffer from the persisted log tail
 		if len(msg.Lines) > 0 {
 			// Keep at most maxLogLines
@@ -315,12 +332,17 @@ func (m *VMRunningModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 			if !isDup {
+				// Preserve the user's scroll position if they scrolled away
+				// from the bottom; only auto-scroll when already at bottom.
+				atBottom := m.vp.AtBottom()
 				m.logLines = append(m.logLines, msg.Line)
 				if len(m.logLines) > m.maxLogLines {
 					m.logLines = m.logLines[len(m.logLines)-m.maxLogLines:]
 				}
 				m.updateViewport()
-				m.vp.GotoBottom()
+				if atBottom {
+					m.vp.GotoBottom()
+				}
 			}
 		}
 		// If line is empty, channel was closed - don't re-poll
@@ -348,16 +370,16 @@ func (m *VMRunningModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.pollMetrics()
 
 	case VMStartedMsg:
-		m.runner = msg.Runner
-		m.status = "starting" // will be updated by initialStatus
+		if msg.Runner != nil {
+			m.runner = msg.Runner
+		}
+		m.status = "starting" // will be updated by status polling
 		m.pollingSince = time.Now()
-		return m, tea.Batch(
-			m.seedAndSubscribe(),
-			m.waitForVMExit(),
-			m.pollStatus(),
-			m.initialStatus(),
-			m.pollMetrics(),
-		)
+		cmds := m.armRunnerFlows()
+		if len(cmds) == 0 {
+			return m, nil
+		}
+		return m, tea.Batch(cmds...)
 	}
 
 	return m, nil

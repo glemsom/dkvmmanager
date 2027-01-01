@@ -49,6 +49,10 @@ func NewScrollableForm(model FormModel) *ScrollableForm {
 // Init implements tea.Model.
 func (sf *ScrollableForm) Init() tea.Cmd {
 	sf.model.OnEnter()
+	sf.syncFocusFromModel()
+	if init, ok := sf.model.(initializer); ok {
+		return init.Init()
+	}
 	return nil
 }
 
@@ -122,6 +126,31 @@ type spaceHandler interface {
 	HandleSpace(pos FocusPos)
 }
 
+// spaceCmdHandler is an optional interface for space handlers that may
+// return a tea.Cmd (e.g., triggering a save/create action).
+type spaceCmdHandler interface {
+	HandleSpaceCmd(pos FocusPos) tea.Cmd
+}
+
+// initializer is an optional interface for forms that need to return an
+// async command when the form is entered (e.g., loading data).
+type initializer interface {
+	Init() tea.Cmd
+}
+
+// keyInterceptor is an optional interface for forms that need to intercept
+// raw key messages before the default framework handling (e.g., an active
+// embedded file browser).
+type keyInterceptor interface {
+	HandleKey(msg tea.KeyMsg) (tea.Cmd, bool)
+}
+
+// viewOverrider is an optional interface for forms that need to replace the
+// normal viewport rendering temporarily (e.g., an active file browser).
+type viewOverrider interface {
+	ViewOverride() (tea.View, bool)
+}
+
 // cursorReporter is an optional interface for forms that track a text cursor
 // offset per field, so the framework can pass the real offset to RenderPosition.
 type cursorReporter interface {
@@ -155,38 +184,54 @@ func (sf *ScrollableForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return sf, nil
 
 	default:
-		// Delegate custom messages (e.g., async results) to the form
+		// Delegate custom messages (e.g., async results) to the form, then
+		// refresh the viewport so state changes are painted immediately.
+		var cmd tea.Cmd
 		if hm, ok := sf.model.(MessageHandler); ok {
-			if cmd := hm.HandleMessage(msg); cmd != nil {
-				return sf, cmd
-			}
+			cmd = hm.HandleMessage(msg)
 		}
+		sf.syncFocusFromModel()
+		sf.syncViewport()
+		return sf, cmd
 	}
-	return sf, nil
 }
 
 // handleKey dispatches keyboard input to the appropriate form method.
 func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Give forms with modal overlays (e.g. an embedded file browser) a chance
+	// to consume the key before normal form navigation handles it.
+	if ki, ok := sf.model.(keyInterceptor); ok {
+		if cmd, handled := ki.HandleKey(msg); handled {
+			sf.syncFocusFromModel()
+			sf.syncViewport()
+			return sf, cmd
+		}
+	}
+
 	key := msg.String()
 
 	switch key {
 	case "tab":
 		sf.MoveFocus(1)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
 	case "shift+tab":
 		sf.MoveFocus(-1)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
 	case "up":
 		sf.MoveFocus(-1)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
 	case "down":
 		sf.MoveFocus(1)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
@@ -194,6 +239,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if ah, ok := sf.model.(arrowKeyHandler); ok {
 			pos := sf.currentPos()
 			ah.HandleLeft(pos)
+			sf.syncFocusFromModel()
 			sf.syncViewport()
 		}
 		return sf, nil
@@ -202,6 +248,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if ah, ok := sf.model.(arrowKeyHandler); ok {
 			pos := sf.currentPos()
 			ah.HandleRight(pos)
+			sf.syncFocusFromModel()
 			sf.syncViewport()
 		}
 		return sf, nil
@@ -213,6 +260,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		pos := sf.currentPos()
 		sf.model.HandleBackspace(pos)
 		sf.reportCursor(pos)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
@@ -220,6 +268,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		pos := sf.currentPos()
 		sf.model.HandleDelete(pos)
 		sf.reportCursor(pos)
+		sf.syncFocusFromModel()
 		sf.syncViewport()
 		return sf, nil
 
@@ -238,11 +287,19 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if pos.Kind == FocusText {
 			sf.model.HandleChar(pos, " ")
 			sf.reportCursor(pos)
+			sf.syncFocusFromModel()
 			sf.syncViewport()
 			return sf, nil
 		}
+		if sch, ok := sf.model.(spaceCmdHandler); ok {
+			cmd := sch.HandleSpaceCmd(pos)
+			sf.syncFocusFromModel()
+			sf.syncViewport()
+			return sf, cmd
+		}
 		if sh, ok := sf.model.(spaceHandler); ok {
 			sh.HandleSpace(pos)
+			sf.syncFocusFromModel()
 			sf.syncViewport()
 			return sf, nil
 		}
@@ -252,6 +309,7 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			pos := sf.currentPos()
 			sf.model.HandleChar(pos, key)
 			sf.reportCursor(pos)
+			sf.syncFocusFromModel()
 			sf.syncViewport()
 			return sf, nil
 		}
@@ -264,37 +322,38 @@ func (sf *ScrollableForm) handleEnter() (tea.Model, tea.Cmd) {
 	pos := sf.currentPos()
 	result, cmd := sf.model.HandleEnter(pos)
 
-	switch result {
-	case ResultSave, ResultCancel:
-		// These results signal the form wants to exit;
-		// the parent model handles the actual dismissal.
-		// For the framework, we just return the result.
-		return sf, cmd
-
-	case ResultCustom:
-		return sf, cmd
-
-	case ResultNone:
-		// Stay on the form, sync viewport. Preserve any cmd from HandleEnter.
-		sf.syncViewport()
-		return sf, cmd
-
-	default:
-		sf.syncViewport()
-		return sf, cmd
-	}
+	// Handlers may move focus or mutate state (e.g. validation errors).
+	// Keep the mirrored focus and rendered viewport in sync for all results,
+	// including save/cancel transitions.
+	sf.syncFocusFromModel()
+	sf.syncViewport()
+	_ = result
+	return sf, cmd
 }
 
 // View implements tea.Model.
 func (sf *ScrollableForm) View() tea.View {
+	if vo, ok := sf.model.(viewOverrider); ok {
+		if v, show := vo.ViewOverride(); show {
+			return v
+		}
+	}
 	if !sf.ready {
 		return tea.NewView("Loading...")
 	}
 	return tea.NewView(sf.vp.View())
 }
 
+// syncFocusFromModel aligns the mirrored focus index with the form model.
+func (sf *ScrollableForm) syncFocusFromModel() {
+	sf.focusIndex = sf.model.CurrentIndex()
+}
+
 // syncViewport rebuilds the content and syncs the viewport to the focused position.
 func (sf *ScrollableForm) syncViewport() {
+	// Always mirror the model's current focus so handlers that mutate the
+	// model index directly (tab/list changes) stay aligned with the highlight.
+	sf.syncFocusFromModel()
 	positions := sf.model.BuildPositions()
 
 	// Build content while tracking rendered line counts per position.

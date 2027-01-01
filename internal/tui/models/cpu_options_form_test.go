@@ -180,7 +180,7 @@ func TestCPUOptionsFormSave(t *testing.T) {
 	// Set some options using reflection setters
 	form.setBoolField("HideKVM", true)
 	form.setBoolField("HVRelaxed", true)
-	form.setStringField("VendorID", "TestVendor")
+	form.setStringField("VendorID", "TestVendor12")
 
 	// Navigate to save button (last position)
 	form.focusIndex = len(form.positions) - 1
@@ -208,8 +208,8 @@ func TestCPUOptionsFormSave(t *testing.T) {
 	if !saved.HVRelaxed {
 		t.Errorf("Saved HVRelaxed = false, want true")
 	}
-	if saved.VendorID != "TestVendor" {
-		t.Errorf("Saved VendorID = %q, want TestVendor", saved.VendorID)
+	if saved.VendorID != "TestVendor12" {
+		t.Errorf("Saved VendorID = %q, want TestVendor12", saved.VendorID)
 	}
 }
 
