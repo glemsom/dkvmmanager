@@ -110,34 +110,6 @@ make test           # Full test suite via Docker
 make test-short     # Skip integration tests
 ```
 
-## Project Layout
-
-```
-dkvmmanager/
-├── main.go                    # Entry point
-├── internal/
-│   ├── vm/                    # Data plane — runner, QMP client, manager, metrics
-│   ├── tui/                   # BubbleTea TUI entry point
-│   │   ├── models/            # View plane — BubbleTea models, forms, key handlers
-│   │   ├── components/        # Reusable UI components
-│   │   ├── styles/            # Lipgloss style definitions
-│   │   └── theme/             # Theme and contrast utilities
-│   ├── config/                # Configuration file loading
-│   ├── domain/                # Shared domain types (VM struct)
-│   ├── hugepages/             # Hugepage detection and configuration
-│   └── version/               # Version constant
-├── docs/                      # Documentation
-│   └── agents/                # Agent workflow documentation
-├── examples/                  # Example scripts
-├── VERSION                    # Current version
-├── CHANGELOG.md               # Release changelog
-├── CONTEXT.md                 # Domain glossary
-├── CONTRIBUTING.md            # Contribution workflow
-├── go.mod / go.sum            # Go module files
-├── Makefile                   # Build targets
-└── Dockerfile                 # Containerized build
-```
-
 ## License
 
 MIT
