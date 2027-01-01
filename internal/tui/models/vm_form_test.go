@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/glemsom/dkvmmanager/internal/config"
+	"github.com/glemsom/dkvmmanager/internal/domain"
+	"github.com/glemsom/dkvmmanager/internal/tui/models/form"
 	"github.com/glemsom/dkvmmanager/internal/vm"
 )
 
@@ -168,6 +171,43 @@ func TestVMNameValidationErrorMessage(t *testing.T) {
 	expected := "Only alphanumeric, dash, underscore, and space allowed"
 	if err != expected {
 		t.Errorf("Expected error %q, got %q", expected, err)
+	}
+}
+
+func TestVMNameInputAllowsSpacesInCreate(t *testing.T) {
+	m := setupTestForm(t)
+	sf := form.NewScrollableForm(m)
+
+	for _, key := range []tea.KeyMsg{
+		tea.KeyPressMsg{Code: 'M', Text: "M"},
+		tea.KeyPressMsg{Code: 'y', Text: "y"},
+		tea.KeyPressMsg{Code: tea.KeySpace},
+		tea.KeyPressMsg{Code: 'V', Text: "V"},
+		tea.KeyPressMsg{Code: 'M', Text: "M"},
+	} {
+		sf.Update(key)
+	}
+
+	if m.vmName != "My VM" {
+		t.Errorf("Expected vmName %q, got %q", "My VM", m.vmName)
+	}
+}
+
+func TestVMNameInputAllowsSpacesInEdit(t *testing.T) {
+	mgr := setupTestForm(t).vmManager
+	vmObj := &domain.VM{Name: "old"}
+	m := NewVMFormModelEdit(mgr, vmObj)
+	sf := form.NewScrollableForm(m)
+
+	for _, key := range []tea.KeyMsg{
+		tea.KeyPressMsg{Code: tea.KeySpace},
+		tea.KeyPressMsg{Code: 'x', Text: "x"},
+	} {
+		sf.Update(key)
+	}
+
+	if m.vmName != "old x" {
+		t.Errorf("Expected vmName %q, got %q", "old x", m.vmName)
 	}
 }
 

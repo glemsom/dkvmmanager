@@ -324,6 +324,26 @@ func TestScrollableForm_CharInput_DispatchesToFormModel(t *testing.T) {
 	}
 }
 
+func TestScrollableForm_SpaceInput_DispatchesToFormModelInTextField(t *testing.T) {
+	mock := &mockFormModel{
+		positions: []FocusPos{
+			{Kind: FocusText, Label: "Name", Key: "name"},
+		},
+	}
+	sf := NewScrollableForm(mock)
+
+	msg := tea.KeyPressMsg{Code: tea.KeySpace}
+	result, _ := sf.Update(msg)
+	sf = result.(*ScrollableForm)
+
+	if mock.handleCharCh != " " {
+		t.Errorf("expected HandleChar to receive a space, got %q", mock.handleCharCh)
+	}
+	if mock.handleCharPos.Key != "name" {
+		t.Errorf("expected HandleChar pos key 'name', got %q", mock.handleCharPos.Key)
+	}
+}
+
 func TestScrollableForm_Backspace_DispatchesToFormModel(t *testing.T) {
 	mock := &mockFormModel{
 		positions: []FocusPos{

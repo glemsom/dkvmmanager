@@ -232,8 +232,16 @@ func (sf *ScrollableForm) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return sf, nil
 
 	case "space":
+		pos := sf.currentPos()
+		// In text fields, space is ordinary character input; only non-text
+		// positions dispatch it to the model's spaceHandler (e.g. toggles).
+		if pos.Kind == FocusText {
+			sf.model.HandleChar(pos, " ")
+			sf.reportCursor(pos)
+			sf.syncViewport()
+			return sf, nil
+		}
 		if sh, ok := sf.model.(spaceHandler); ok {
-			pos := sf.currentPos()
 			sh.HandleSpace(pos)
 			sf.syncViewport()
 			return sf, nil
