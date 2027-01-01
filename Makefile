@@ -18,9 +18,9 @@ OUTPUT  := dkvmmanager
 # Docker Configuration
 # ============================================================================
 
-# Pinned digests for reproducible builds (updated: 2025-04-23)
-GOLANG_IMAGE := golang:1.26-alpine@sha256:f85330846cde1e57ca9ec309382da3b8e6ae3ab943d2739500e08c86393a21b1
-ALPINE_IMAGE := alpine:3.19@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+# Pinned digests for reproducible builds (updated: 2027-01-01)
+GOLANG_IMAGE := golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+ALPINE_IMAGE := alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 DOCKER_GO := docker run --rm -w /build -v $(shell pwd):/build $(GOLANG_IMAGE) go
 
@@ -51,7 +51,7 @@ generate-version: ## Generate internal/version/version_gen.go from VERSION file
 coverage: ## Run tests with coverage (HTML report in coverage.html)
 	@echo "Running tests with coverage..."
 	@docker run --rm -w /build -v $(shell pwd):/build \
-		golang:1.26-alpine sh -c '\
+		golang:1.27-alpine sh -c '\
 			go test -v -coverprofile=/build/coverage.out ./... 2>&1 | tee /tmp/coverage.log; \
 			if [ -f /build/coverage.out ]; then \
 				go tool cover -html=/build/coverage.out -o /build/coverage.html; \

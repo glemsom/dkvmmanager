@@ -1,8 +1,8 @@
 ARG BUILDPLATFORM=linux/amd64
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:f85330846cde1e57ca9ec309382da3b8e6ae3ab943d2739500e08c86393a21b1 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # Pin tool versions for reproducible builds
-ARG GOLANGCI_LINT_VERSION=v2.2.0
+ARG GOLANGCI_LINT_VERSION=v2.16.0
 
 RUN apk add --no-cache git make gawk && \
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
@@ -30,7 +30,7 @@ RUN CGO_ENABLED=0 go build \
     -o dkvmmanager .
 
 ARG TARGETPLATFORM=linux/amd64
-FROM --platform=$BUILDPLATFORM alpine:3.20 AS runtime
+FROM --platform=$BUILDPLATFORM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 
 RUN apk add --no-cache ca-certificates gawk go yq jq
 
