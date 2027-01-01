@@ -1559,6 +1559,54 @@ func TestStartTPMErrorDoesNotDeleteState(t *testing.T) {
 	}
 }
 
+func TestTPMLifecycleMessagesGoToLogChan(t *testing.T) {
+	dir := t.TempDir()
+	vmDir := filepath.Join(dir, "vms", "1")
+	if err := os.MkdirAll(vmDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		DataFolder: dir,
+		QEMUPath:   "/usr/bin/qemu-system-x86_64",
+		TPMBinary:  "/nonexistent/swtpm-binary",
+	}
+	vmObj := &domain.VM{ID: "1", Name: "test"}
+	runner := NewVMRunner(vmObj, cfg, RunConfig{}, false)
+
+	// Start failure still emits the state-dir line through the log channel
+	// (rendered in the running view instead of leaking to the terminal).
+	_ = runner.startTPM(vmDir)
+
+	select {
+	case line := <-runner.logChan:
+		if !strings.Contains(line, "[TPM]") {
+			t.Errorf("expected [TPM] log line, got %q", line)
+		}
+	default:
+		t.Fatal("expected a [TPM] line on logChan from startTPM")
+	}
+
+	// Cleanup with a live fake swtpm process emits the stopping line.
+	fakeProc, err := os.StartProcess("/bin/sleep", []string{"sleep", "60"}, &os.ProcAttr{})
+	if err != nil {
+		t.Skipf("Cannot start fake process: %v", err)
+	}
+	defer fakeProc.Kill()
+	runner.swtpmProcess = fakeProc
+
+	runner.cleanupTPM()
+
+	select {
+	case line := <-runner.logChan:
+		if !strings.Contains(line, "[TPM] Stopping") {
+			t.Errorf("expected [TPM] Stopping line, got %q", line)
+		}
+	default:
+		t.Fatal("expected a [TPM] Stopping line on logChan from cleanupTPM")
+	}
+}
+
 // --- Subscribe tests (S2) ---
 
 func TestSubscribeDrainsBufferedLines(t *testing.T) {

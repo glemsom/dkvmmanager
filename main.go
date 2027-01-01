@@ -43,6 +43,10 @@ func main() {
 			log.Println("[DEBUG] Debug mode enabled")
 		}
 		defer closeDebugLog()
+	} else {
+		// Never let log.* output reach stderr: BubbleTea owns the terminal and
+		// any stray log line (e.g. from runner/TPM lifecycle) corrupts the TUI.
+		log.SetOutput(io.Discard)
 	}
 
 	// Run the TUI application with debug options

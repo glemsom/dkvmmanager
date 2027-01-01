@@ -713,7 +713,7 @@ func (r *VMRunner) startTPM(vmDataDir string) error {
 	if err := os.MkdirAll(tpmDir, 0700); err != nil {
 		return fmt.Errorf("failed to create TPM state dir: %w", err)
 	}
-	log.Printf("[INFO] TPM state dir: %s (persistent)", tpmDir)
+	trySendOrDrop(r.logChan, fmt.Sprintf("[TPM] State dir: %s (persistent)", tpmDir))
 
 	// (B) Remove stale socket (safe, does not affect running process)
 	os.Remove(tpmSock)
@@ -726,7 +726,7 @@ func (r *VMRunner) startTPM(vmDataDir string) error {
 			if ferr == nil && proc != nil {
 				// Check if process is alive (signal 0)
 				if err := proc.Signal(syscall.Signal(0)); err == nil {
-					log.Printf("[WARN] Orphaned swtpm PID %d detected for VM %s – killing", pid, r.vm.Name)
+					trySendOrDrop(r.logChan, fmt.Sprintf("[TPM] WARNING: orphaned swtpm PID %d detected for VM %s – killing", pid, r.vm.Name))
 					_ = proc.Kill()
 					_, _ = proc.Wait() // reap
 				}
@@ -800,7 +800,7 @@ func (r *VMRunner) startTPM(vmDataDir string) error {
 		}
 	}
 
-	log.Printf("[INFO] TPM started for VM %s (PID: %d, state: %s)", r.vm.Name, cmd.Process.Pid, tpmDir)
+	trySendOrDrop(r.logChan, fmt.Sprintf("[TPM] Started for VM %s (PID: %d, state: %s)", r.vm.Name, cmd.Process.Pid, tpmDir))
 
 	return nil
 }
@@ -822,7 +822,7 @@ func (r *VMRunner) cleanupTPM() {
 	tpmSock := filepath.Join(vmDataDir, "tpm.sock")
 	pidPath := filepath.Join(tpmDir, "swtpm.pid")
 
-	log.Printf("[INFO] TPM stopping for VM %s (preserving state in %s)", r.vm.Name, tpmDir)
+	trySendOrDrop(r.logChan, fmt.Sprintf("[TPM] Stopping for VM %s (preserving state in %s)", r.vm.Name, tpmDir))
 
 	// Attempt graceful shutdown via control channel (best-effort, ignores errors)
 	r.shutdownTPMControl(tpmDir)
@@ -885,7 +885,7 @@ func (r *VMRunner) shutdownTPMControl(tpmDir string) error {
 	}
 
 	if status != 0 {
-		log.Printf("[WARN] CMD_SHUTDOWN returned non-zero status: 0x%02x", status)
+		trySendOrDrop(r.logChan, fmt.Sprintf("[TPM] WARNING: CMD_SHUTDOWN returned non-zero status: 0x%02x", status))
 		return fmt.Errorf("shutdown failed, status=0x%02x", status)
 	}
 
