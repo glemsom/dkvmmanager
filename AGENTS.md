@@ -39,6 +39,6 @@ Five canonical roles mapped to default label names (`needs-triage`, `needs-info`
 
 ### Domain docs
 
-Single-context repo — one `CONTEXT.md` + `docs/adr/` at the root. See `docs/agents/domain.md`.
+See `docs/agents/domain.md` for agent conventions when maintaining domain documentation.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for full workflow.

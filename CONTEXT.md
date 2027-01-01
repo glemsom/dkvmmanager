@@ -21,8 +21,8 @@ A per-VM file at `<DataFolder>/vms/<id>/qemu.log` written by the runner. It mirr
 _Avoid_: "log file" (too generic), "QEMU log" (confuses the channel with the file), "vm log".
 
 **Log subscription**:
-The runner's `Subscribe() <-chan string` API, which hands out a fresh buffered channel and lets the caller drain it before receiving new lines. Replaces the older `LogChan() <-chan string` global channel. The drain-on-subscribe semantic is what lets the view recover missed lines from the persisted log without duplicating them.
-_Avoid_: "LogChan" (the old name), "log channel" (suggests the old global channel).
+The runner's `Subscribe() <-chan string` API, which hands out a fresh buffered channel and lets the caller drain it before receiving new lines. The drain-on-subscribe semantic is what lets the view recover missed lines from the persisted log without duplicating them.
+_Avoid_: "LogChan", "log channel".
 
 **Metrics snapshot**:
 A point-in-time value object returned by `runner.Snapshot()` containing both QMP-derived guest metrics (per-vCPU time, per-block I/O counters, balloon size) and host `/proc/<pid>`-derived metrics for the QEMU process (RSS, CPU time). Snapshots are produced on a 2 s cadence, decoupled from the 500 ms status poll.

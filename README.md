@@ -69,9 +69,10 @@ dkvmmanager -debug
 
 # Dry-run (build QEMU command without executing)
 dkvmmanager -dry-run
-```
 
-See [CLI Flags Reference](docs/reference/cli-flags.md) for all available flags.
+# Skip mount check (testing without /media/dkvmdata)
+dkvmmanager -skip-mount-check
+```
 
 ### Minimum Requirements
 
@@ -81,38 +82,12 @@ See [CLI Flags Reference](docs/reference/cli-flags.md) for all available flags.
 
 ## Documentation
 
-### User Guide
-
 | Document | Description |
 |----------|-------------|
-| [Setup & Prerequisites](docs/user/setup.md) | Install requirements — KVM, IOMMU, hugepages, LVM, GRUB, data folder |
-| [VM Management](docs/user/vm-management.md) | Create, edit, and delete VMs through the TUI |
-| [Hardware Configuration](docs/user/hardware-config.md) | CPU topology, vCPU pinning, CPU options, PCI/USB passthrough |
-| [Scripts & SSH](docs/user/scripts-and-ssh.md) | Start/stop hook scripts and SSH password configuration |
-| [Storage](docs/user/storage.md) | LVM logical volume creation and disk management |
-| [Running VMs](docs/user/running-vms.md) | VM runtime — log viewer, status, metrics, stopping |
-| [Power & Save](docs/user/power-and-save.md) | Power off, reboot, and saving configuration changes (LBU commit) |
-| [Keybindings](docs/user/keybindings.md) | Complete keyboard reference for the TUI |
-| [FAQ](docs/user/faq.md) | Frequently asked questions |
-| [Troubleshooting](docs/user/troubleshooting.md) | Common issues and solutions |
-| [CLI Flags Reference](docs/reference/cli-flags.md) | All command-line flags and options |
-| [Example Scripts](examples/README.md) | Reference scripts for PCI passthrough |
-| [User Guide Index](docs/user/README.md) | Overview of all user documentation |
-
-### Developer Documentation
-
-| Document | Description |
-|----------|-------------|
-| [Architecture](docs/dev/architecture.md) | Package map, runner lifecycle, view registry, form framework, testing patterns |
 | [CONTEXT.md](CONTEXT.md) | Domain glossary — ubiquitous language for the project |
-| [ADR 0001](docs/adr/0001-runner-owned-running-vm-data-plane.md) | Key architectural decision — runner owns the running-VM data plane |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution workflow, commit conventions, release process |
 | [CHANGELOG.md](CHANGELOG.md) | Release history, version changes, and migration notes |
-
-### Agent Documentation
-
-| Document | Description |
-|----------|-------------|
+| [Example Scripts](examples/README.md) | Reference scripts for PCI passthrough |
 | [Domain](docs/agents/domain.md) | Agent conventions for maintaining domain documentation |
 | [Issue Tracker](docs/agents/issue-tracker.md) | GitHub Issues workflow for agents |
 | [Triage Labels](docs/agents/triage-labels.md) | Issue triage label definitions |
@@ -126,8 +101,6 @@ See [CLI Flags Reference](docs/reference/cli-flags.md) for all available flags.
 | `↑/↓` / `j/k` | Any list | Navigate |
 | `Enter` / `Space` | Any list | Select |
 | `Esc` | Sub-view | Cancel / return |
-
-See [Keybindings](docs/user/keybindings.md) for the full reference.
 
 ## Build & Test
 
@@ -154,10 +127,6 @@ dkvmmanager/
 │   ├── hugepages/             # Hugepage detection and configuration
 │   └── version/               # Version constant
 ├── docs/                      # Documentation
-│   ├── user/                  # End-user documentation
-│   ├── dev/                   # Developer documentation
-│   ├── explanation/           # Architecture explanations
-│   ├── adr/                   # Architecture Decision Records
 │   └── agents/                # Agent workflow documentation
 ├── examples/                  # Example scripts
 ├── VERSION                    # Current version

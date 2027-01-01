@@ -80,12 +80,11 @@ These scripts are used as custom start/stop hooks. Configure them in the TUI:
 4. Browse to or type the script path
 5. Save
 
-The runner executes the script before QEMU starts and after it stops. See [Scripts & SSH](../docs/user/scripts-and-ssh.md) for full details.
+The runner executes the script before QEMU starts and after it stops.
 
 ---
 
 ## See Also
 
-- [Scripts & SSH](../docs/user/scripts-and-ssh.md) — how to configure scripts in DKVM Manager
-- [Hardware Configuration](../docs/user/hardware-config.md) — PCI passthrough device configuration
-- [Setup & Prerequisites](../docs/user/setup.md) — IOMMU and vfio-pci setup
+- [DKVM Manager README](../../README.md)
+- [Example Scripts](../README.md)
