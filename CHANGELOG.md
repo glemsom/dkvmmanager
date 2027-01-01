@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.2.11] - 2027-01-01
+
+### Changed
+- Update Go dependencies (`charm.land/bubbles/v2`, `bubbletea/v2`,
+  `lipgloss/v2`, `x/ansi`, `mapstructure/v2`, `x/sys`, and indirect modules).
+- Update Go toolchain and build images to Go 1.27.5 / `golang:1.27-alpine`.
+- Update Alpine runtime image to 3.25.1 with refreshed pinned digests.
+- Update `golangci-lint` to v2.16.0.
+- Update GitHub Actions to `actions/checkout@v7`, `actions/setup-go@v7`,
+  `goreleaser/goreleaser-action@v7`, and
+  `googleapis/release-please-action@v5.0.4`.
+
 ## [0.2.10] - 2027-01-01
 
 ### Fixed
@@ -540,7 +552,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added yq and jq to Docker image for improved scripting
 
 <!-- Links -->
-[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.10...HEAD
+[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.11...HEAD
+[0.2.11]: https://github.com/glemsom/dkvmmanager/compare/v0.2.10...v0.2.11
 [0.2.10]: https://github.com/glemsom/dkvmmanager/compare/v0.2.9...v0.2.10
 [0.2.9]: https://github.com/glemsom/dkvmmanager/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/glemsom/dkvmmanager/compare/v0.2.7...v0.2.8
