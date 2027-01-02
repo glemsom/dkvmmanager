@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.2.12] - 2027-01-02
+
+### Fixed
+- TUI: run VM create/edit file picker commands asynchronously so slow
+  directory reads no longer block the event loop.
+- VM: make remaining log channel writes non-blocking and remove a direct
+  process handle dereference in `Stop()`.
+
 ## [0.2.11] - 2027-01-01
 
 ### Changed
@@ -552,7 +560,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added yq and jq to Docker image for improved scripting
 
 <!-- Links -->
-[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.11...HEAD
+[Unreleased]: https://github.com/glemsom/dkvmmanager/compare/v0.2.12...HEAD
+[0.2.12]: https://github.com/glemsom/dkvmmanager/compare/v0.2.11...v0.2.12
 [0.2.11]: https://github.com/glemsom/dkvmmanager/compare/v0.2.10...v0.2.11
 [0.2.10]: https://github.com/glemsom/dkvmmanager/compare/v0.2.9...v0.2.10
 [0.2.9]: https://github.com/glemsom/dkvmmanager/compare/v0.2.8...v0.2.9
