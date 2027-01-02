@@ -36,39 +36,35 @@ func (m *VMCreateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if fm.FileBrowserActive() {
 			// Route picker results through the framework so focus/viewport
 			// are synchronised after the form processes them.
-			switch msg.(type) {
-			case DiskAddedMsg, FileSelectedMsg:
+			switch msg := msg.(type) {
+			case DiskAddedMsg:
+				return m.forwardToForm(msg)
+			case FileSelectedMsg:
+				if fm.addDiskModel != nil && fm.addDiskModel.active {
+					inner, cmd := fm.addDiskModel.Update(msg)
+					if ad, ok := inner.(*AddDiskModel); ok {
+						fm.addDiskModel = ad
+					}
+					return m, cmd
+				}
 				return m.forwardToForm(msg)
 			}
-			if fm.addDiskModel != nil {
+			// Route key events to the active picker and return its command
+			// asynchronously. The resulting message comes back through Update
+			// and is handled by the same picker or the form's HandleMessage.
+			if fm.addDiskModel != nil && fm.addDiskModel.active {
 				inner, cmd := fm.addDiskModel.Update(msg)
 				if ad, ok := inner.(*AddDiskModel); ok {
 					fm.addDiskModel = ad
 				}
-				if cmd != nil {
-					nextMsg := cmd()
-					// Feed the result back through AddDiskModel so it can convert
-					// FileSelectedMsg into DiskAddedMsg before reaching the form.
-					inner2, cmd2 := fm.addDiskModel.Update(nextMsg)
-					if ad, ok := inner2.(*AddDiskModel); ok {
-						fm.addDiskModel = ad
-					}
-					if cmd2 != nil {
-						return m.forwardToForm(cmd2())
-					}
-					return m, nil
-				}
-				return m, nil
+				return m, cmd
 			}
-			if fm.fileBrowser != nil {
+			if fm.fileBrowser != nil && fm.fileBrowser.active {
 				inner, cmd := fm.fileBrowser.Update(msg)
 				if fb, ok := inner.(*FileBrowserModel); ok {
 					fm.fileBrowser = fb
 				}
-				if cmd != nil {
-					return m.forwardToForm(cmd())
-				}
-				return m, nil
+				return m, cmd
 			}
 		}
 	}
