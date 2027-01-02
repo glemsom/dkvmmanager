@@ -163,6 +163,10 @@ func TestBuildQEMUArgsRootPortLinkCapabilities(t *testing.T) {
 			},
 		},
 	}, false)
+	// Keep this test independent of the host's real sysfs tree.
+	runner.pcieLinkResolver = func(string) PCIeLinkCapabilities {
+		return defaultPCIeLinkCapabilities()
+	}
 
 	args := runner.buildQEMUArgs(t.TempDir())
 

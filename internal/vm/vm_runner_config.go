@@ -354,6 +354,11 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 	// This ensures multifunction devices share the same root port
 	baseDeviceToPort := make(map[string]int) // "domain:bus:dev" -> port number
 	baseDeviceFuncs := make(map[string]int)  // "domain:bus:dev" -> function count
+	portCapabilities := make(map[int]PCIeLinkCapabilities)
+	resolver := r.pcieLinkResolver
+	if resolver == nil {
+		resolver = resolveHostPCIeLinkCapabilities
+	}
 	portCount := 0
 	for _, dev := range pciDevices {
 		// Extract base device (domain:bus:device) by removing function number
@@ -361,17 +366,20 @@ func (r *VMRunner) buildQEMUArgs(vmDataDir string) []string {
 		if _, exists := baseDeviceToPort[baseDev]; !exists {
 			portCount++
 			baseDeviceToPort[baseDev] = portCount
+			// Resolve once per base device; multifunction functions share
+			// the same root port and therefore the same capabilities.
+			portCapabilities[portCount] = resolver(dev.Address)
 		}
 		baseDeviceFuncs[baseDev]++
 	}
 
-	// Create PCIe root ports for each unique base device.
-	// Advertise PCIe 5.0 (32 GT/s) at x8 to match the host slot. Do not
-	// advertise 64 GT/s (Gen6): QEMU accepts it, but the guest amdgpu
-	// driver does not handle a Gen6 root port and retrains to Gen1.
+	// Create PCIe root ports for each unique base device, advertising the
+	// detected host root port link speed and width. Do not advertise 64 GT/s
+	// (Gen6) when the host does not: the guest amdgpu driver does not handle
+	// a Gen6 root port and retrains to Gen1.
 	for portNum := 1; portNum <= portCount; portNum++ {
 		busName := fmt.Sprintf("root_port%d", portNum)
-		portArgs := fmt.Sprintf("pcie-root-port,id=%s,slot=%d,chassis=%d,x-speed=32,x-width=8", busName, portNum, portNum)
+		portArgs := renderPCIeRootPortArgs(busName, portNum, portCapabilities[portNum])
 		args = append(args, "-device", portArgs)
 	}
 

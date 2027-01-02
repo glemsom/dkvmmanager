@@ -31,6 +31,10 @@ func TestBuildQEMUArgsNonAdjacentMultifunction(t *testing.T) {
 				{Address: "0000:01:00.1"},
 			},
 		}}, false)
+	// Keep this test independent of the host's real sysfs tree.
+	runner.pcieLinkResolver = func(string) PCIeLinkCapabilities {
+		return defaultPCIeLinkCapabilities()
+	}
 
 	var gpuArgs []string
 	for _, a := range runner.buildQEMUArgs(vmDir) {

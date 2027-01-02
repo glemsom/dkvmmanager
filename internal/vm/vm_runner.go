@@ -70,7 +70,9 @@ type VMRunner struct {
 	readThreadCPUTime     func(pid, tid int) (int64, error)
 	readProcessRSS        func(pid int) (uint64, error)
 	readProcessCPUJiffies func(pid int) (uint64, error)
-	dbgMode               bool // debug mode flag
+	// PCIe link capability resolver (overridable for tests)
+	pcieLinkResolver func(deviceAddr string) PCIeLinkCapabilities
+	dbgMode          bool // debug mode flag
 }
 
 // NewVMRunner creates a new VM runner for the given VM with the provided RunConfig.
@@ -86,9 +88,10 @@ func NewVMRunner(vm *domain.VM, cfg *config.Config, runCfg RunConfig, debugMode 
 		memMB:                 hugepages.DefaultMemoryMB, // default, overridden by Start()
 		subscribers:           make(map[chan string]struct{}),
 		stagingMax:            256,
-		readThreadCPUTime:     readThreadCPUTime,     // production per-thread proc reader
-		readProcessRSS:        readProcessRSS,        // production per-process RSS reader
-		readProcessCPUJiffies: readProcessCPUJiffies, // production per-process CPU jiffies reader
+		readThreadCPUTime:     readThreadCPUTime,               // production per-thread proc reader
+		readProcessRSS:        readProcessRSS,                  // production per-process RSS reader
+		readProcessCPUJiffies: readProcessCPUJiffies,           // production per-process CPU jiffies reader
+		pcieLinkResolver:      resolveHostPCIeLinkCapabilities, // production host sysfs resolver
 		dbgMode:               debugMode,
 	}
 	return r
