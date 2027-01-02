@@ -940,10 +940,10 @@ func (r *VMRunner) Start() error {
 		filteredCmd := fmt.Sprintf("%s %s", r.cfg.QEMUPath, strings.Join(filtered, " "))
 		log.Printf("[DRY-RUN] Full command: %s", fullCmd)
 		log.Printf("[DRY-RUN] Filtered command: %s", filteredCmd)
-		r.logChan <- "[DRY-RUN] Full QEMU command:"
-		r.logChan <- fullCmd
-		r.logChan <- "[DRY-RUN] Filtered QEMU command (no passthrough):"
-		r.logChan <- filteredCmd
+		trySendOrDrop(r.logChan, "[DRY-RUN] Full QEMU command:")
+		trySendOrDrop(r.logChan, fullCmd)
+		trySendOrDrop(r.logChan, "[DRY-RUN] Filtered QEMU command (no passthrough):")
+		trySendOrDrop(r.logChan, filteredCmd)
 
 		// No explicit flush needed: writePersistLine (called by persistLogLoop)
 		// flushes every line. The subscriber channel ordering guarantees the
@@ -1096,7 +1096,6 @@ func (r *VMRunner) Stop() error {
 	r.mu.Lock()
 	client := r.qmpClient
 	running := r.running
-	r.cmdProcess = r.cmd.Process
 	r.mu.Unlock()
 
 	if !running {
@@ -1453,7 +1452,7 @@ func (r *VMRunner) executeStartScript() error {
 			// Wait for output goroutines to finish capturing remaining output
 			<-done
 			<-done
-			r.logChan <- fmt.Sprintf("[start script] failed: %v", err)
+			trySendOrDrop(r.logChan, fmt.Sprintf("[start script] failed: %v", err))
 			return fmt.Errorf("start script execution failed: %w", err)
 		}
 
@@ -1461,7 +1460,7 @@ func (r *VMRunner) executeStartScript() error {
 		<-done
 		<-done
 
-		r.logChan <- fmt.Sprintf("[start script] executed builtin script: %s", scriptPath)
+		trySendOrDrop(r.logChan, fmt.Sprintf("[start script] executed builtin script: %s", scriptPath))
 		if r.dbgMode {
 			log.Printf("[DEBUG] start script executed builtin script: %s", scriptPath)
 		}
@@ -1506,7 +1505,7 @@ func (r *VMRunner) executeStartScript() error {
 			// Wait for output goroutines to finish capturing remaining output
 			<-done2
 			<-done2
-			r.logChan <- fmt.Sprintf("[start script] failed: %v", err)
+			trySendOrDrop(r.logChan, fmt.Sprintf("[start script] failed: %v", err))
 			return fmt.Errorf("start script execution failed: %w", err)
 		}
 
@@ -1514,7 +1513,7 @@ func (r *VMRunner) executeStartScript() error {
 		<-done2
 		<-done2
 
-		r.logChan <- fmt.Sprintf("[start script] executed: %s", r.runCfg.StartStopScript.StartScript)
+		trySendOrDrop(r.logChan, fmt.Sprintf("[start script] executed: %s", r.runCfg.StartStopScript.StartScript))
 		if r.dbgMode {
 			log.Printf("[DEBUG] start script executed: %s", r.runCfg.StartStopScript.StartScript)
 		}
@@ -1576,7 +1575,7 @@ func (r *VMRunner) executeStopScript() {
 			if r.dbgMode {
 				log.Printf("[DEBUG] stop script failed: %v", err)
 			}
-			r.logChan <- fmt.Sprintf("[stop script] WARNING: %v", err)
+			trySendOrDrop(r.logChan, fmt.Sprintf("[stop script] WARNING: %v", err))
 		}
 
 		// Clean up temp file
@@ -1625,7 +1624,7 @@ func (r *VMRunner) executeStopScript() {
 			if r.dbgMode {
 				log.Printf("[DEBUG] stop script failed: %v", err)
 			}
-			r.logChan <- fmt.Sprintf("[stop script] WARNING: %v", err)
+			trySendOrDrop(r.logChan, fmt.Sprintf("[stop script] WARNING: %v", err))
 		}
 	}
 }
